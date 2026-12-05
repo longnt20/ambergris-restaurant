@@ -22,6 +22,7 @@ import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
+import com.ambergris.ambergris.service.DashboardService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ class AdminPagesTests {
     @MockitoBean ReservationService reservations;
     @MockitoBean TableStatusService tableStatus;
     @MockitoBean ReportService reports;
+    @MockitoBean DashboardService dashboardService;
 
     @Test
     void publicLoginRendersAndAdminRequiresAuthentication() throws Exception {
@@ -67,13 +69,12 @@ class AdminPagesTests {
 
     @Test
     void managerDashboardRendersLiveCountCards() throws Exception {
-        when(modules.module(anyString())).thenAnswer(invocation -> ModuleReadService.MODULES.stream()
-                .filter(module -> module.key().equals(invocation.getArgument(0))).findFirst().orElseThrow());
-        when(modules.snapshot(any(ModuleReadService.Module.class))).thenReturn(
-                new ModuleReadService.Snapshot(List.of(), List.of(), 8L, null, 1, 1, ""));
+        when(dashboardService.load(any(LocalDate.class))).thenReturn(
+                new DashboardService.Dashboard(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 0, 0, 0,
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null));
         mvc.perform(get("/dashboard").with(user("manager").roles("MANAGER"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tổng quan nhà hàng")))
-                .andExpect(content().string(containsString("Hóa đơn trong hệ thống")));
+                .andExpect(content().string(containsString("Tổng hóa đơn trong ngày")));
     }
 
     @Test

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <div class="page-header" th:fragment="pageHeader(title, description)">
+    <div><h1 th:text="${title}">Tiêu đề</h1><p th:text="${description}">Mô tả</p></div>
+  </div>
+  <div class="empty" th:fragment="emptyState(title, description)" role="status">
+    <i class="bi bi-inbox" aria-hidden="true"></i>
+    <strong th:text="${title}">Không có dữ liệu</strong>
+    <span th:text="${description}">Thử lại sau.</span>
+  </div>
+  <div class="notice" th:fragment="toast(message)" role="status" aria-live="polite" th:text="${message}">Đã lưu.</div>
+  <div class="notice notice-warning" th:fragment="error(message)" role="alert" th:text="${message}">Có lỗi xảy ra.</div>
+  <nav class="stitch-pagination" th:fragment="pagination(basePath, query, page, pages)" aria-label="Phân trang">
+    <a class="btn btn-outline" th:if="${page > 1}" th:href="@{${basePath}(q=${query},page=${page - 1})}">Trang trước</a>
+    <span th:text="'Trang ' + ${page} + '/' + ${pages}">Trang</span>
+    <a class="btn btn-outline" th:if="${page < pages}" th:href="@{${basePath}(q=${query},page=${page + 1})}">Trang sau</a>
+  </nav>
+</body>
+</html>

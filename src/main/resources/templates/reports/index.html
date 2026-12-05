@@ -6,14 +6,14 @@
   <aside th:replace="~{fragments/sidebar :: sidebar('reports')}"></aside>
   <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
     <main class="page" id="main">
-      <div class="page-header"><div><h2>Báo cáo hoạt động</h2><p>Doanh thu ghi nhận từ các giao dịch thanh toán thành công.</p></div></div>
+      <div class="page-header"><div><h1>Báo cáo hoạt động</h1><p>Doanh thu ghi nhận từ các giao dịch thanh toán thành công.</p></div></div>
       <form class="toolbar" method="get" th:action="@{/reports}"><div class="field"><label for="from">Từ ngày</label><input id="from" type="date" name="from" th:value="${from}" required></div><div class="field"><label for="through">Đến ngày</label><input id="through" type="date" name="through" th:value="${through}" required></div><button class="btn btn-primary" type="submit">Xem báo cáo</button></form>
       <div class="notice notice-warning" th:if="${rangeError}" th:text="${rangeError}">Khoảng ngày không hợp lệ.</div>
       <div th:if="${report != null}">
         <div class="notice notice-warning" th:if="${report.error != null}" th:text="${report.error}">Lỗi dữ liệu.</div>
         <div th:if="${report.error == null}">
           <div class="stats">
-            <article class="card card-body"><span>Doanh thu đã thu</span><strong th:text="${#numbers.formatInteger(report.revenue,1,'POINT') + ' ₫'}">0 ₫</strong><small>Chỉ giao dịch SUCCESS</small></article>
+            <article class="card card-body"><span>Doanh thu đã thu</span><strong th:text="${#numbers.formatInteger(report.revenue,1,'POINT') + ' ₫'}">0 ₫</strong><small>Thanh toán thành công</small></article>
             <article class="card card-body"><span>Hóa đơn có thanh toán</span><strong th:text="${report.invoices}">0</strong><small>Đếm theo mã hóa đơn duy nhất</small></article>
             <article class="card card-body"><span>Giao dịch thành công</span><strong th:text="${report.payments}">0</strong><small>Có thể nhiều giao dịch cho một hóa đơn</small></article>
             <article class="card card-body"><span>Trung bình đã thu / hóa đơn</span><strong th:text="${#numbers.formatInteger(report.averageInvoice,1,'POINT') + ' ₫'}">0 ₫</strong><small>Trong khoảng ngày đã chọn</small></article>

@@ -8,7 +8,7 @@
   <div class="app-main">
     <header th:replace="~{fragments/header :: header(${title})}"></header>
     <main class="page" id="main">
-      <div class="page-header"><div><h2 th:text="${title}">Món ăn</h2><p>Giá và đơn vị bán được lưu trong Oracle; giá lịch sử của đơn hàng được chụp tại thời điểm gọi món.</p></div></div>
+      <div class="page-header"><div><h1 th:text="${title}">Món ăn</h1><p>Giá và đơn vị bán được lưu trong Oracle; giá lịch sử của đơn hàng được chụp tại thời điểm gọi món.</p></div></div>
       <div class="card card-body" style="max-width:760px">
         <form th:object="${form}" th:action="${itemId == null} ? @{/menu-items} : @{/menu-items/{id}(id=${itemId})}" method="post" data-prevent-double-submit>
           <div class="notice notice-warning" th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Lỗi dữ liệu.</div>

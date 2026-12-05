@@ -26,6 +26,7 @@ import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.OracleUserDetailsService;
 import com.ambergris.ambergris.service.ReportService;
+import com.ambergris.ambergris.service.DashboardService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.TableStatusService;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ class OracleIntegrationTests {
     @Autowired ReservationService reservations;
     @Autowired ModuleReadService modules;
     @Autowired ReportService reports;
+    @Autowired DashboardService dashboard;
     @Autowired TableStatusService tableStatus;
     @Autowired OracleUserDetailsService users;
     @Autowired PasswordEncoder passwordEncoder;
@@ -69,6 +71,7 @@ class OracleIntegrationTests {
         var report = reports.calculate(LocalDate.now().minusDays(30), LocalDate.now());
         assertEquals(null, report.error());
         assertTrue(report.revenue().signum() >= 0);
+        assertEquals(null, dashboard.load(LocalDate.now()).error());
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
+import com.ambergris.ambergris.service.DashboardService;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,27 +19,27 @@ public class AdminPageController {
     private final ModuleReadService modules;
     private final TableStatusService tableStatus;
     private final ReportService reports;
+    private final DashboardService dashboard;
 
-    public AdminPageController(ModuleReadService modules, TableStatusService tableStatus, ReportService reports) {
+    public AdminPageController(ModuleReadService modules, TableStatusService tableStatus, ReportService reports,
+                               DashboardService dashboard) {
         this.modules = modules;
         this.tableStatus = tableStatus;
         this.reports = reports;
+        this.dashboard = dashboard;
     }
 
     @GetMapping("/")
     public String home() { return "redirect:/dashboard"; }
 
     @GetMapping("/dashboard")
-    public String dashboard(Model model, Authentication authentication) {
+    public String dashboard(Model model, Authentication authentication, @RequestParam(required = false) LocalDate date) {
+        LocalDate reportDate = date == null ? LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) : date;
         model.addAttribute("title", "Tổng quan nhà hàng");
-        model.addAttribute("modules", ModuleReadService.MODULES.stream()
-                .filter(item -> !java.util.Set.of("users", "employees", "reports").contains(item.key()) || GlobalViewModel.canManage(authentication))
-                .filter(item -> !"bills".equals(item.key()) || GlobalViewModel.canBills(authentication))
-                .toList());
-        model.addAttribute("menu", modules.snapshot(modules.module("menu-items")));
-        model.addAttribute("tables", modules.snapshot(modules.module("tables")));
-        model.addAttribute("reservations", modules.snapshot(modules.module("reservations")));
-        if (GlobalViewModel.canBills(authentication)) model.addAttribute("bills", modules.snapshot(modules.module("bills")));
+        model.addAttribute("reportDate", reportDate);
+        model.addAttribute("canBook", GlobalViewModel.canManage(authentication) || authentication.getAuthorities()
+                .stream().anyMatch(role -> "ROLE_WAITER".equals(role.getAuthority())));
+        model.addAttribute("dashboard", dashboard.load(reportDate));
         return "dashboard/index";
     }
 

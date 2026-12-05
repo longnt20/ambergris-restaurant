@@ -9,10 +9,9 @@
     <header th:replace="~{fragments/header :: header(${title})}"></header>
     <main class="page" id="main">
       <div class="page-header">
-        <div><h2 th:text="${module.title}">Phân hệ</h2><p th:text="${module.description}">Mô tả</p></div>
+        <div><h1 th:text="${module.title}">Phân hệ</h1><p th:text="${module.description}">Mô tả</p></div>
         <a class="btn btn-primary" th:if="${editable}" th:href="@{/{key}/new(key=${module.key})}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm mới</a>
         <a class="btn btn-primary" th:if="${canReserve}" th:href="@{/reservations/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Đặt bàn mới</a>
-        <button class="btn btn-primary" th:unless="${editable or canReserve}" type="button" disabled title="Chức năng tạo mới đang chờ backend và ràng buộc Oracle"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm mới</button>
       </div>
       <div class="notice" th:if="${successMessage}" th:text="${successMessage}">Thành công.</div>
       <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}">Không thể thực hiện.</div>
@@ -24,15 +23,14 @@
             <button class="btn btn-outline" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Tìm kiếm</button>
             <strong style="margin-left:auto" th:text="'Tổng số: ' + ${snapshot.count}">Tổng số</strong>
           </form>
-          <span class="badge">Dữ liệu trực tiếp từ Oracle</span>
         </div>
         <div class="table-wrap" th:if="${!snapshot.rows.isEmpty()}">
           <table class="data-table">
-            <thead><tr><th th:each="column : ${snapshot.columns}" th:text="${#strings.replace(column, '_', ' ')}">Cột</th><th th:if="${editable or canReserve}">Thao tác</th></tr></thead>
-            <tbody><tr th:each="row : ${snapshot.rows}"><td th:each="column : ${snapshot.columns}" th:text="${row.get(column)}">Giá trị</td><td th:if="${editable}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/{key}/{id}/edit(key=${module.key},id=${row.get(idColumn)})}">Sửa</a><form th:if="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/deactivate(key=${module.key},id=${row.get(idColumn)})}" method="post" data-confirm="Ngừng bản ghi này?"><button class="btn btn-outline" type="submit">Ngừng</button></form><form th:unless="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/activate(key=${module.key},id=${row.get(idColumn)})}" method="post"><button class="btn btn-outline" type="submit">Kích hoạt</button></form></div></td><td th:if="${canReserve}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/reservations/{id}/edit(id=${row.get('RESERVATION_ID')})}">Sửa</a><form th:if="${row.get('STATUS') == 'PENDING'}" th:action="@{/reservations/{id}/confirm(id=${row.get('RESERVATION_ID')})}" method="post"><button class="btn btn-outline" type="submit">Xác nhận</button></form><form th:if="${row.get('STATUS') == 'PENDING' or row.get('STATUS') == 'CONFIRMED'}" th:action="@{/reservations/{id}/cancel(id=${row.get('RESERVATION_ID')})}" method="post" data-confirm="Hủy đặt bàn này?"><button class="btn btn-outline" type="submit">Hủy</button></form></div></td></tr></tbody>
+            <thead><tr><th th:each="column : ${snapshot.columns}" th:text="${#messages.msgOrNull('column.' + column) ?: #strings.replace(column, '_', ' ')}">Cột</th><th th:if="${editable or canReserve}">Thao tác</th></tr></thead>
+            <tbody><tr th:each="row : ${snapshot.rows}"><td th:each="column : ${snapshot.columns}" th:with="v=${row.get(column)}" th:text="${column == 'IS_ACTIVE' or column == 'IS_AVAILABLE' ? (#messages.msgOrNull('value.' + column + '.' + v) ?: v) : (#lists.contains({'STATUS','APP_ROLE','PAYMENT_STATUS','SELLING_UNIT'},column) ? (#messages.msgOrNull('value.' + v) ?: v) : v)}">Giá trị</td><td th:if="${editable}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/{key}/{id}/edit(key=${module.key},id=${row.get(idColumn)})}">Sửa</a><form th:if="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/deactivate(key=${module.key},id=${row.get(idColumn)})}" method="post" data-confirm="Ngừng bản ghi này?"><button class="btn btn-outline" type="submit">Ngừng</button></form><form th:unless="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/activate(key=${module.key},id=${row.get(idColumn)})}" method="post"><button class="btn btn-outline" type="submit">Kích hoạt</button></form></div></td><td th:if="${canReserve}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/reservations/{id}/edit(id=${row.get('RESERVATION_ID')})}">Sửa</a><form th:if="${row.get('STATUS') == 'PENDING'}" th:action="@{/reservations/{id}/confirm(id=${row.get('RESERVATION_ID')})}" method="post"><button class="btn btn-outline" type="submit">Xác nhận</button></form><form th:if="${row.get('STATUS') == 'PENDING' or row.get('STATUS') == 'CONFIRMED'}" th:action="@{/reservations/{id}/cancel(id=${row.get('RESERVATION_ID')})}" method="post" data-confirm="Hủy đặt bàn này?"><button class="btn btn-outline" type="submit">Hủy</button></form></div></td></tr></tbody>
           </table>
         </div>
-        <div class="empty" th:if="${snapshot.rows.isEmpty()}"><i class="bi bi-inbox" aria-hidden="true"></i><strong>Không có dữ liệu phù hợp</strong><span>Thử từ khóa khác hoặc kiểm tra dữ liệu bảng.</span></div>
+        <div th:if="${snapshot.rows.isEmpty()}" th:replace="~{fragments/ui :: emptyState('Không có dữ liệu phù hợp', 'Thử tìm với từ khóa khác.')}"></div>
         <div class="card-body" th:if="${snapshot.pages > 1}" style="display:flex;align-items:center;justify-content:space-between">
           <a class="btn btn-outline" th:if="${snapshot.page > 1}" th:href="@{/{key}(key=${module.key},q=${snapshot.query},page=${snapshot.page - 1})}">Trang trước</a>
           <span th:text="'Trang ' + ${snapshot.page} + '/' + ${snapshot.pages}">Trang</span>

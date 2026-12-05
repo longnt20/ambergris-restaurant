@@ -2,21 +2,21 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Đăng ký tài khoản · Ambergris</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet"><title>Đăng ký tài khoản · Ambergris</title>
   <link rel="stylesheet" th:href="@{/css/variables.css}">
   <link rel="stylesheet" th:href="@{/css/layout.css}">
   <link rel="stylesheet" th:href="@{/css/components.css}">
-  <link rel="stylesheet" th:href="@{/css/auth.css}">
+  <link rel="stylesheet" th:href="@{/css/workspace.css}"><link rel="stylesheet" th:href="@{/css/auth.css}"><link rel="stylesheet" th:href="@{/css/stitch-system.css}">
 </head>
 <body>
 <main class="auth-page">
   <section class="auth-visual">
     <a class="brand" th:href="@{/login}"><span class="brand-mark" aria-hidden="true">A</span><span><strong>Ambergris</strong><small>LONG DIÊN HƯƠNG</small></span></a>
-    <div><h1>Tài khoản nội bộ.</h1><p>Mỗi tài khoản cần xác minh nhân viên và được quản trị viên cấp quyền.</p></div>
+    <div><h1>Kích hoạt tài khoản nhân viên Ambergris</h1><p>Hệ thống chỉ cấp quyền truy cập cho nhân sự có mã định danh hợp lệ từ Quản trị viên hoặc Quản lý nhà hàng.</p></div>
     <small>ESSENCE OF THE OCEAN</small>
   </section>
   <section class="auth-form-wrap">
-    <form class="auth-form" novalidate>
+    <form class="auth-form auth-register" novalidate>
       <h2>Đăng ký tài khoản</h2>
       <p>Thông tin cần thiết cho quy trình mời nhân viên.</p>
       <div class="notice notice-warning" role="status">Biểu mẫu đang ở chế độ xem trước. Chức năng gửi chỉ được bật sau khi backend xác minh nhân viên và mã mời.</div>
@@ -24,7 +24,7 @@
       <div class="field"><label for="full-name">Họ và tên</label><input id="full-name" name="fullName" type="text" autocomplete="name" required></div>
       <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
       <div class="field"><label for="phone">Số điện thoại</label><input id="phone" name="phone" type="tel" autocomplete="tel" required></div>
-      <div class="field"><label for="username">Tên đăng nhập</label><input id="username" name="username" type="text" autocomplete="username" required></div>
+      <div class="field register-username"><label for="username">Tên đăng nhập</label><input id="username" name="username" type="text" autocomplete="username" required></div>
       <div class="field"><label for="password">Mật khẩu</label><div class="password-row"><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" required><button type="button" data-toggle-password aria-controls="password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></div><small id="password-strength" role="status" aria-live="polite">Tối thiểu 12 ký tự.</small></div>
       <div class="field"><label for="confirm-password">Xác nhận mật khẩu</label><div class="password-row"><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required><button type="button" data-toggle-password aria-controls="confirm-password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></div></div>
       <button class="btn btn-primary" type="submit" disabled title="Backend đăng ký chưa được triển khai">Gửi yêu cầu đăng ký</button>

@@ -1,0 +1,58 @@
+/* Stitch project 9696739724736622267: shared operational design tokens. */
+:root {
+  --ocean:#1c242b;--teal:#51606f;--gold:#ff8a72;--ivory:#f5faff;
+  --paper:#f5faff;--surface:#fff;--ink:#151d21;--muted:#44474b;
+  --line:#dce3ea;--radius:12px;--shadow:0 1px 2px rgba(8,43,50,.05);
+  --stitch-primary:#1c242b;--stitch-accent:#ff8a72;--stitch-surface:#fff;
+  --stitch-canvas:#f5faff;--stitch-border:#dce3ea;
+  --stitch-success:#12883e;--stitch-warning:#b36205;--stitch-error:#dc2626;
+  --display:'Cormorant Garamond',Georgia,serif;
+}
+html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);font-family:'Be Vietnam Pro','Segoe UI',sans-serif}
+.app-shell{grid-template-columns:260px minmax(0,1fr)}
+.sidebar{background:var(--stitch-primary);color:#fff;padding:24px 14px}
+.sidebar .brand{border-color:#40484f}.brand-mark{border-color:var(--stitch-accent);color:var(--stitch-accent)}
+.nav-label{color:#b7c3cc}.sidebar .nav-link{min-height:44px;color:#e7eff6;border-radius:8px}
+.sidebar .nav-link:hover,.sidebar .nav-link.active{background:#293139;color:#fff}
+.sidebar .nav-link.active{box-shadow:inset 3px 0 var(--stitch-accent)}
+.topbar{background:#fff;border-bottom:1px solid var(--stitch-border);min-height:72px}
+.page,.dashboard-page{background:var(--stitch-canvas)}.page{max-width:1600px;padding:24px 32px}
+.page-header h1,.page-header h2,.dashboard-heading h1{font:600 clamp(28px,3vw,36px)/1.22 'Be Vietnam Pro',sans-serif;letter-spacing:-.025em;color:var(--ink)}
+.page-header p,.dashboard-heading .eyebrow{color:var(--muted)}
+.card,.dash-panel,.dash-stat,.welcome-panel{background:#fff;border:1px solid var(--stitch-border);border-radius:12px;box-shadow:var(--shadow)}
+.btn{min-height:44px;padding:10px 18px;font-size:14px;font-weight:500;border-radius:8px}
+.btn-primary,.hero-primary{background:var(--stitch-primary);border-color:var(--stitch-primary);color:#fff}
+.btn-primary:hover,.hero-primary:hover{background:#293139;border-color:#293139;color:#fff}
+.btn-outline{background:#fff;border-color:#c4c6cb;color:var(--stitch-primary)}.btn-outline:hover{background:#edf5fc;color:var(--stitch-primary)}
+.field label,.page form:has([type=submit]) label{color:var(--ink);font-weight:600}
+.field input,.field select,.field textarea,.dashboard-date-filter input{min-height:44px;border:1px solid #c4c6cb;border-radius:8px;background:#fff;color:var(--ink)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--stitch-primary)}
+.data-table th{background:#edf5fc;color:#40484f;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
+.data-table td{font-size:14px;font-variant-numeric:tabular-nums}.data-table tbody tr:hover{background:#f5faff}
+.badge{background:#eef0ff;color:#003ea8}.badge-warning{background:#ffede3;color:#6e3900}.badge-error{background:#ffedea;color:#93000b}
+.notice{background:#dcfce7;border-color:#a7e5b9;color:#005320}.notice-warning{background:#ffede3;border-color:#f6caa7;color:#6e3900}
+.dash-stat strong{color:var(--ink)}.dash-stat-top i{background:#edf5fc;color:#51606f}
+.dash-panel-heading h2{color:var(--ink)}.status-pill{background:#eef0ff;color:#003ea8}
+.table-card-icon{background:#edf5fc;color:#51606f}.reservation-table-option:has(input:checked){border-color:var(--stitch-primary);background:#edf5fc}
+.auth-page{grid-template-columns:5fr 7fr;background:#fff}.auth-visual{background:linear-gradient(0deg,#1c242be8,#1c242b5c 65%,#1c242bb5),url('../images/stitch-auth-photo.jpg') center/cover #1c242b}
+.auth-visual h1{font-size:clamp(36px,4vw,56px)}.auth-form h2{font:600 36px/1.2 'Be Vietnam Pro',sans-serif;letter-spacing:-.025em;color:var(--ink)}
+.auth-form .footnote a,.password-row button{color:var(--stitch-primary)}
+.auth-visual{padding:48px;justify-content:space-between}.auth-visual > div{max-width:430px;margin:auto 0}.auth-visual h1{font-size:36px;line-height:1.2}.auth-visual p{font-size:14px;line-height:1.6}.auth-visual > small{border-top:1px solid #ffffff35;padding-top:18px;color:#fff}
+.auth-form-wrap{position:relative;background:var(--stitch-canvas);padding:48px 32px 76px}
+.auth-form{width:min(100%,448px);padding:32px;background:#fff;border:1px solid var(--stitch-border);border-radius:12px;box-shadow:var(--shadow)}
+.auth-form h2{font-size:24px}.auth-form>p{margin:4px 0 24px}.auth-form .field{margin:18px 0}.auth-form .footnote{border-top:1px solid var(--stitch-border);padding-top:20px;margin-top:24px}
+.auth-form .field input{border-color:#c4c6cb}.auth-form .btn{margin-top:20px}
+.auth-copyright{position:absolute;bottom:26px;left:24px;right:24px;text-align:center;font-size:13px;color:var(--ink)}
+.auth-register{width:min(100%,576px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.auth-register>h2,.auth-register>p,.auth-register>.notice,.auth-register>.btn,.auth-register>.footnote,.auth-register>.register-username{grid-column:1/-1}
+.auth-register .field{margin:10px 0}.auth-register .notice{margin:4px 0 12px}.auth-register .footnote{margin-top:16px}
+.stitch-dialog{border:1px solid var(--stitch-border);border-radius:16px;box-shadow:0 24px 64px #1c242b25;padding:24px;max-width:min(480px,calc(100vw - 32px))}
+.stitch-dialog::backdrop{background:#1c242b66}.stitch-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+.stitch-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;border-top:1px solid var(--stitch-border);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stitch-pagination .btn{min-width:108px}.stitch-pagination .btn:last-child{margin-left:auto}
+.stitch-skeleton{background:linear-gradient(90deg,#edf5fc 25%,#f5faff 50%,#edf5fc 75%);background-size:200% 100%;animation:stitch-skeleton 1.4s ease infinite;border-radius:8px;min-height:20px}
+@keyframes stitch-skeleton{to{background-position-x:-200%}}
+@media(max-width:900px){.app-shell{display:block}.sidebar{width:260px}.page{padding:20px 18px}}
+@media(max-width:800px){.auth-visual{min-height:84px;padding:18px 22px}.auth-visual > div,.auth-visual > small{display:none}.auth-form-wrap{padding:28px 18px 80px;min-height:calc(100vh - 84px)}}
+@media(max-width:650px){.page{padding:18px 14px}.auth-page{display:block}.auth-form{padding:24px}.auth-form h2{font-size:24px}.auth-register{grid-template-columns:1fr}.data-table th,.data-table td{padding:12px}.dashboard-kpis{gap:8px}}
+@media(prefers-reduced-motion:reduce){.stitch-skeleton{animation:none}}
