@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell">
+  <div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('customers')}"></aside>
+  <div class="app-main">
+    <header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h2 th:text="${title}">Khách hàng</h2><p>Thông tin liên hệ phục vụ đặt bàn và tích điểm.</p></div></div>
+      <div class="card card-body" style="max-width:700px">
+        <form th:object="${form}" th:action="${customerId == null} ? @{/customers} : @{/customers/{id}(id=${customerId})}" method="post" data-prevent-double-submit>
+          <div class="notice notice-warning" th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Lỗi dữ liệu.</div>
+          <div class="field"><label for="full-name">Họ và tên <span aria-hidden="true">*</span></label><input id="full-name" type="text" th:field="*{fullName}" maxlength="100" autocomplete="name" required><small style="color:var(--error)" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}">Lỗi họ tên</small></div>
+          <div class="field" style="margin-top:18px"><label for="phone">Số điện thoại</label><input id="phone" type="tel" th:field="*{phone}" maxlength="20" autocomplete="tel"><small style="color:var(--error)" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}">Lỗi số điện thoại</small></div>
+          <div class="field" style="margin-top:18px"><label for="email">Email</label><input id="email" type="email" th:field="*{email}" maxlength="100" autocomplete="email"><small style="color:var(--error)" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Lỗi email</small></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:24px"><a class="btn btn-outline" th:href="@{/customers}">Hủy</a><button class="btn btn-primary" type="submit" th:text="${customerId == null} ? 'Thêm khách hàng' : 'Lưu thay đổi'">Lưu</button></div>
+        </form>
+      </div>
+    </main>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell">
+  <div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('tables')}"></aside>
+  <div class="app-main">
+    <header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h2>Sơ đồ bàn ăn</h2><p>Trạng thái bàn được đối chiếu với phiên phục vụ và đặt chỗ hiện tại.</p></div><a class="btn btn-primary" th:if="${canReserve}" th:href="@{/reservations/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Đặt bàn</a></div>
+      <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
+      <div th:if="${snapshot.error == null}">
+        <form class="toolbar" method="get" th:action="@{/tables}"><div class="field"><label for="table-search">Tìm bàn hoặc khu vực</label><input id="table-search" name="q" type="search" th:value="${snapshot.query}" placeholder="Tên hoặc mã bàn"></div><button class="btn btn-outline" type="submit">Tìm kiếm</button><span class="badge" th:text="'Tổng số bàn: ' + ${snapshot.count}">Tổng số</span></form>
+        <div class="grid table-card-grid" th:if="${!snapshot.rows.isEmpty()}">
+          <article class="card card-body table-card" th:each="row : ${snapshot.rows}">
+            <div class="table-card-top"><div class="table-card-icon"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i></div><span class="badge" th:text="${row.get('TABLE_ID') == null or tableStates.get(row.get('TABLE_ID')) == null ? 'Chưa xác định' : tableStates.get(row.get('TABLE_ID')).label}">Trạng thái</span></div>
+            <h3 th:text="${row['TABLE_NUMBER'] ?: row['TABLE_NAME'] ?: row['TABLE_CODE'] ?: row['TABLE_ID'] ?: 'Bàn'}">Bàn</h3>
+            <p th:text="'Khu vực: ' + ${row['AREA_NAME'] ?: row['AREA'] ?: '—'}">Khu vực</p>
+            <p th:text="'Sức chứa: ' + ${row['CAPACITY'] ?: row['SEAT_CAPACITY'] ?: '—'}">Sức chứa</p>
+            <div class="table-card-actions"><a class="btn btn-outline" th:if="${canReserve and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}" th:href="@{/reservations/new(tableId=${row.get('TABLE_ID')})}">Đặt bàn này</a></div>
+          </article>
+        </div>
+        <div class="card empty" th:if="${snapshot.rows.isEmpty()}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><strong>Chưa có bàn phù hợp</strong><span>Thử từ khóa khác hoặc kiểm tra dữ liệu Oracle.</span></div>
+        <div class="toolbar" th:if="${snapshot.pages > 1}" style="margin-top:20px;justify-content:space-between"><a class="btn btn-outline" th:if="${snapshot.page > 1}" th:href="@{/tables(q=${snapshot.query},page=${snapshot.page - 1})}">Trang trước</a><span th:text="'Trang ' + ${snapshot.page} + '/' + ${snapshot.pages}">Trang</span><a class="btn btn-outline" th:if="${snapshot.page < snapshot.pages}" th:href="@{/tables(q=${snapshot.query},page=${snapshot.page + 1})}">Trang sau</a></div>
+      </div>
+    </main>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

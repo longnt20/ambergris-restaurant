@@ -1,0 +1,158 @@
+package com.ambergris.ambergris;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
+import java.util.List;
+import java.util.Map;
+
+import com.ambergris.ambergris.service.ModuleReadService;
+import com.ambergris.ambergris.service.CategoryService;
+import com.ambergris.ambergris.service.MenuItemService;
+import com.ambergris.ambergris.service.ReservationService;
+import com.ambergris.ambergris.service.TableStatusService;
+import com.ambergris.ambergris.service.ReportService;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class AdminPagesTests {
+    @Autowired MockMvc mvc;
+    @MockitoBean ModuleReadService modules;
+    @MockitoBean CategoryService categories;
+    @MockitoBean MenuItemService items;
+    @MockitoBean ReservationService reservations;
+    @MockitoBean TableStatusService tableStatus;
+    @MockitoBean ReportService reports;
+
+    @Test
+    void publicLoginRendersAndAdminRequiresAuthentication() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(content().string(containsString("Đăng nhập")));
+        mvc.perform(get("/register")).andExpect(status().isOk()).andExpect(content().string(containsString("Mã nhân viên hoặc mã mời")));
+        mvc.perform(get("/dashboard")).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void waiterCanSeeTableCardsButNotAccountManagement() throws Exception {
+        var table = new ModuleReadService.Module("tables", "Sơ đồ bàn ăn", "RESTAURANT_TABLES", "Bàn", "bi-grid");
+        var snapshot = new ModuleReadService.Snapshot(
+                List.of("TABLE_NUMBER", "CAPACITY", "AREA", "STATUS"),
+                List.of(Map.of("TABLE_NUMBER", "Bàn 01", "CAPACITY", "4", "AREA", "Tầng 1", "STATUS", "ACTIVE")),
+                1L, null, 1, 1, "");
+        when(modules.module("tables")).thenReturn(table);
+        when(modules.snapshot(eq(table), eq(""), eq(1))).thenReturn(snapshot);
+        when(tableStatus.current()).thenReturn(Map.of());
+        mvc.perform(get("/tables").with(user("waiter").roles("WAITER"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Bàn 01")))
+                .andExpect(content().string(not(containsString("Tài khoản và phân quyền"))));
+        mvc.perform(get("/users").with(user("waiter").roles("WAITER"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void managerDashboardRendersLiveCountCards() throws Exception {
+        when(modules.module(anyString())).thenAnswer(invocation -> ModuleReadService.MODULES.stream()
+                .filter(module -> module.key().equals(invocation.getArgument(0))).findFirst().orElseThrow());
+        when(modules.snapshot(any(ModuleReadService.Module.class))).thenReturn(
+                new ModuleReadService.Snapshot(List.of(), List.of(), 8L, null, 1, 1, ""));
+        mvc.perform(get("/dashboard").with(user("manager").roles("MANAGER"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tổng quan nhà hàng")))
+                .andExpect(content().string(containsString("Hóa đơn trong hệ thống")));
+    }
+
+    @Test
+    void managerCanRenderPagedModuleList() throws Exception {
+        var category = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("categories")).findFirst().orElseThrow();
+        var snapshot = new ModuleReadService.Snapshot(List.of("CATEGORY_NAME"),
+                List.of(Map.of("CATEGORY_NAME", "Hải sản tươi")), 26L, null, 2, 2, "Hải");
+        when(modules.module("categories")).thenReturn(category);
+        when(modules.snapshot(eq(category), eq("Hải"), eq(2))).thenReturn(snapshot);
+        mvc.perform(get("/categories").param("q", "Hải").param("page", "2")
+                .with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Hải sản tươi")))
+                .andExpect(content().string(containsString("Trang 2/2")));
+    }
+
+    @Test
+    void managerCanOpenCategoryForm() throws Exception {
+        mvc.perform(get("/categories/new").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tên danh mục")));
+    }
+
+    @Test
+    void managerCanOpenMenuItemForm() throws Exception {
+        when(items.categories()).thenReturn(List.of());
+        mvc.perform(get("/menu-items/new").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Giá bán")));
+    }
+
+    @Test
+    void waiterCanOpenReservationForm() throws Exception {
+        when(reservations.customers()).thenReturn(List.of(Map.of("CUSTOMER_ID", 1L, "FULL_NAME", "Nguyễn An", "PHONE", "0901234567")));
+        when(reservations.tables()).thenReturn(List.of(Map.of("TABLE_ID", 2L, "TABLE_NUMBER", "02", "CAPACITY", 4, "AREA", "Tầng 1")));
+        mvc.perform(get("/reservations/new").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Nguyễn An")))
+                .andExpect(content().string(containsString("Bàn 02")));
+    }
+
+    @Test
+    void waiterCanUseReservationActionsFromList() throws Exception {
+        var module = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("reservations")).findFirst().orElseThrow();
+        var snapshot = new ModuleReadService.Snapshot(
+                List.of("RESERVATION_ID", "STATUS"),
+                List.of(Map.of("RESERVATION_ID", "15", "STATUS", "PENDING")),
+                1L, null, 1, 1, "");
+        when(modules.module("reservations")).thenReturn(module);
+        when(modules.snapshot(eq(module), eq(""), eq(1))).thenReturn(snapshot);
+        mvc.perform(get("/reservations").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/reservations/15/confirm")))
+                .andExpect(content().string(containsString("/reservations/15/cancel")));
+    }
+
+    @Test
+    void managerSeesRevenueFromSuccessfulPayments() throws Exception {
+        when(reports.calculate(any(LocalDate.class), any(LocalDate.class))).thenReturn(
+                new ReportService.Report(BigDecimal.valueOf(1250000), 2, 3, BigDecimal.valueOf(625000),
+                        List.of(Map.of("REPORT_DATE", "05/12/2026", "TOTAL", BigDecimal.valueOf(1250000))),
+                        List.of(Map.of("METHOD", "CASH", "TOTAL", BigDecimal.valueOf(1250000))),
+                        List.of(), null));
+        mvc.perform(get("/reports").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Doanh thu đã thu")))
+                .andExpect(content().string(containsString("05/12/2026")));
+    }
+
+    @Test
+    void categoryWritesRequireManagerRoleAndCsrf() throws Exception {
+        mvc.perform(post("/categories").param("categoryName", "Hải sản")
+                .with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/categories").param("categoryName", "Hải sản")
+                .with(user("manager").roles("MANAGER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/categories").param("categoryName", "Hải sản")
+                .with(user("manager").roles("MANAGER")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+    }
+}

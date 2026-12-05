@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('reports')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h2>Báo cáo hoạt động</h2><p>Doanh thu ghi nhận từ các giao dịch thanh toán thành công.</p></div></div>
+      <form class="toolbar" method="get" th:action="@{/reports}"><div class="field"><label for="from">Từ ngày</label><input id="from" type="date" name="from" th:value="${from}" required></div><div class="field"><label for="through">Đến ngày</label><input id="through" type="date" name="through" th:value="${through}" required></div><button class="btn btn-primary" type="submit">Xem báo cáo</button></form>
+      <div class="notice notice-warning" th:if="${rangeError}" th:text="${rangeError}">Khoảng ngày không hợp lệ.</div>
+      <div th:if="${report != null}">
+        <div class="notice notice-warning" th:if="${report.error != null}" th:text="${report.error}">Lỗi dữ liệu.</div>
+        <div th:if="${report.error == null}">
+          <div class="stats">
+            <article class="card card-body"><span>Doanh thu đã thu</span><strong th:text="${#numbers.formatInteger(report.revenue,1,'POINT') + ' ₫'}">0 ₫</strong><small>Chỉ giao dịch SUCCESS</small></article>
+            <article class="card card-body"><span>Hóa đơn có thanh toán</span><strong th:text="${report.invoices}">0</strong><small>Đếm theo mã hóa đơn duy nhất</small></article>
+            <article class="card card-body"><span>Giao dịch thành công</span><strong th:text="${report.payments}">0</strong><small>Có thể nhiều giao dịch cho một hóa đơn</small></article>
+            <article class="card card-body"><span>Trung bình đã thu / hóa đơn</span><strong th:text="${#numbers.formatInteger(report.averageInvoice,1,'POINT') + ' ₫'}">0 ₫</strong><small>Trong khoảng ngày đã chọn</small></article>
+          </div>
+          <div class="card card-body" style="margin-top:20px" th:if="${!report.daily.isEmpty()}"><h3 class="section-title">Doanh thu theo ngày</h3><div style="height:300px"><canvas id="daily-chart" aria-label="Biểu đồ doanh thu theo ngày" role="img"></canvas></div></div>
+          <div class="split" style="margin-top:20px">
+            <section class="card card-body"><h3 class="section-title">Doanh thu từng ngày</h3><div class="empty" th:if="${report.daily.isEmpty()}">Chưa có thanh toán thành công trong khoảng ngày này.</div><div class="table-wrap" th:unless="${report.daily.isEmpty()}"><table class="data-table"><thead><tr><th>Ngày</th><th>Đã thu</th></tr></thead><tbody><tr th:each="row : ${report.daily}" class="daily-row" th:attr="data-label=${row.get('REPORT_DATE')},data-value=${row.get('TOTAL')}"><td th:text="${row.get('REPORT_DATE')}">01/01/2026</td><td th:text="${#numbers.formatInteger(row.get('TOTAL'),1,'POINT') + ' ₫'}">0 ₫</td></tr></tbody></table></div></section>
+            <section class="card card-body"><h3 class="section-title">Phương thức thanh toán</h3><div class="empty" th:if="${report.methods.isEmpty()}">Chưa có dữ liệu thanh toán.</div><div class="table-wrap" th:unless="${report.methods.isEmpty()}"><table class="data-table"><thead><tr><th>Phương thức</th><th>Đã thu</th></tr></thead><tbody><tr th:each="row : ${report.methods}" class="method-row" th:attr="data-label=${row.get('METHOD')},data-value=${row.get('TOTAL')}"><td th:text="${row.get('METHOD')}">CASH</td><td th:text="${#numbers.formatInteger(row.get('TOTAL'),1,'POINT') + ' ₫'}">0 ₫</td></tr></tbody></table></div><div style="height:220px" th:if="${!report.methods.isEmpty()}"><canvas id="method-chart" aria-label="Tỷ trọng phương thức thanh toán" role="img"></canvas></div></section>
+          </div>
+          <section class="card card-body" style="margin-top:20px"><h3 class="section-title">Món bán chạy</h3><div class="empty" th:if="${report.bestSellers.isEmpty()}">Chưa có món được gọi trong khoảng ngày này.</div><div class="table-wrap" th:unless="${report.bestSellers.isEmpty()}"><table class="data-table"><thead><tr><th>Món</th><th>Số lượng</th><th>Giá trị trước giảm giá</th></tr></thead><tbody><tr th:each="row : ${report.bestSellers}"><td th:text="${row.get('ITEM_NAME')}">Món</td><td th:text="${row.get('QUANTITY')}">0</td><td th:text="${#numbers.formatInteger(row.get('GROSS_AMOUNT'),1,'POINT') + ' ₫'}">0 ₫</td></tr></tbody></table></div></section>
+        </div>
+      </div>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div>
+<script th:src="@{/vendor/chartjs/chart.umd.min.js}"></script><script th:src="@{/js/reports.js}"></script><script th:src="@{/js/app.js}"></script>
+</body></html>

@@ -1,0 +1,35 @@
+package com.ambergris.ambergris.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpMethod;
+
+@Configuration
+public class SecurityConfig {
+    @Bean
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
+
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        return http
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/css/**", "/js/**", "/images/**", "/vendor/**", "/favicon.ico", "/login", "/register", "/error").permitAll()
+                        .requestMatchers("/api/test-db", "/users", "/employees", "/reports").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/categories/new", "/categories/*/edit", "/menu-items/new", "/menu-items/*/edit", "/customers/new", "/customers/*/edit").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/categories", "/categories/**", "/menu-items", "/menu-items/**", "/customers", "/customers/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/reservations/new", "/reservations/*/edit").hasAnyRole("ADMIN", "MANAGER", "WAITER")
+                        .requestMatchers(HttpMethod.POST, "/reservations", "/reservations/**").hasAnyRole("ADMIN", "MANAGER", "WAITER")
+                        .requestMatchers("/bills").hasAnyRole("ADMIN", "MANAGER", "CASHIER")
+                        .anyRequest().authenticated())
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", false).permitAll())
+                .logout(Customizer.withDefaults())
+                .build();
+    }
+}

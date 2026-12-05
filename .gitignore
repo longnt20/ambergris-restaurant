@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Taste Skill runtime state and temporary source checkout
+.taste-skill/
+.taste-skill-upstream/

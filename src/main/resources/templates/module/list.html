@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell">
+  <div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar(${module.key})}"></aside>
+  <div class="app-main">
+    <header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header">
+        <div><h2 th:text="${module.title}">Phân hệ</h2><p th:text="${module.description}">Mô tả</p></div>
+        <a class="btn btn-primary" th:if="${editable}" th:href="@{/{key}/new(key=${module.key})}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm mới</a>
+        <a class="btn btn-primary" th:if="${canReserve}" th:href="@{/reservations/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Đặt bàn mới</a>
+        <button class="btn btn-primary" th:unless="${editable or canReserve}" type="button" disabled title="Chức năng tạo mới đang chờ backend và ràng buộc Oracle"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm mới</button>
+      </div>
+      <div class="notice" th:if="${successMessage}" th:text="${successMessage}">Thành công.</div>
+      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}">Không thể thực hiện.</div>
+      <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
+      <div class="card" th:if="${snapshot.error == null}">
+        <div class="card-body">
+          <form class="toolbar" method="get" th:action="@{/{key}(key=${module.key})}">
+            <div class="field"><label for="search">Tìm theo tên, mã hoặc liên hệ</label><input id="search" name="q" type="search" th:value="${snapshot.query}" placeholder="Nhập từ khóa"></div>
+            <button class="btn btn-outline" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Tìm kiếm</button>
+            <strong style="margin-left:auto" th:text="'Tổng số: ' + ${snapshot.count}">Tổng số</strong>
+          </form>
+          <span class="badge">Dữ liệu trực tiếp từ Oracle</span>
+        </div>
+        <div class="table-wrap" th:if="${!snapshot.rows.isEmpty()}">
+          <table class="data-table">
+            <thead><tr><th th:each="column : ${snapshot.columns}" th:text="${#strings.replace(column, '_', ' ')}">Cột</th><th th:if="${editable or canReserve}">Thao tác</th></tr></thead>
+            <tbody><tr th:each="row : ${snapshot.rows}"><td th:each="column : ${snapshot.columns}" th:text="${row.get(column)}">Giá trị</td><td th:if="${editable}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/{key}/{id}/edit(key=${module.key},id=${row.get(idColumn)})}">Sửa</a><form th:if="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/deactivate(key=${module.key},id=${row.get(idColumn)})}" method="post" data-confirm="Ngừng bản ghi này?"><button class="btn btn-outline" type="submit">Ngừng</button></form><form th:unless="${row.get('IS_ACTIVE') == '1'}" th:action="@{/{key}/{id}/activate(key=${module.key},id=${row.get(idColumn)})}" method="post"><button class="btn btn-outline" type="submit">Kích hoạt</button></form></div></td><td th:if="${canReserve}"><div style="display:flex;gap:8px"><a class="btn btn-outline" th:href="@{/reservations/{id}/edit(id=${row.get('RESERVATION_ID')})}">Sửa</a><form th:if="${row.get('STATUS') == 'PENDING'}" th:action="@{/reservations/{id}/confirm(id=${row.get('RESERVATION_ID')})}" method="post"><button class="btn btn-outline" type="submit">Xác nhận</button></form><form th:if="${row.get('STATUS') == 'PENDING' or row.get('STATUS') == 'CONFIRMED'}" th:action="@{/reservations/{id}/cancel(id=${row.get('RESERVATION_ID')})}" method="post" data-confirm="Hủy đặt bàn này?"><button class="btn btn-outline" type="submit">Hủy</button></form></div></td></tr></tbody>
+          </table>
+        </div>
+        <div class="empty" th:if="${snapshot.rows.isEmpty()}"><i class="bi bi-inbox" aria-hidden="true"></i><strong>Không có dữ liệu phù hợp</strong><span>Thử từ khóa khác hoặc kiểm tra dữ liệu bảng.</span></div>
+        <div class="card-body" th:if="${snapshot.pages > 1}" style="display:flex;align-items:center;justify-content:space-between">
+          <a class="btn btn-outline" th:if="${snapshot.page > 1}" th:href="@{/{key}(key=${module.key},q=${snapshot.query},page=${snapshot.page - 1})}">Trang trước</a>
+          <span th:text="'Trang ' + ${snapshot.page} + '/' + ${snapshot.pages}">Trang</span>
+          <a class="btn btn-outline" th:if="${snapshot.page < snapshot.pages}" th:href="@{/{key}(key=${module.key},q=${snapshot.query},page=${snapshot.page + 1})}">Trang sau</a>
+        </div>
+      </div>
+    </main>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell">
+  <div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('categories')}"></aside>
+  <div class="app-main">
+    <header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h2 th:text="${title}">Danh mục</h2><p>Nhóm món ăn trong thực đơn Ambergris.</p></div></div>
+      <div class="card card-body" style="max-width:700px">
+        <form th:object="${form}" th:action="${categoryId == null} ? @{/categories} : @{/categories/{id}(id=${categoryId})}" method="post" data-prevent-double-submit>
+          <div class="field"><label for="category-name">Tên danh mục <span aria-hidden="true">*</span></label><input id="category-name" type="text" th:field="*{categoryName}" maxlength="100" required th:attr="aria-invalid=${#fields.hasErrors('categoryName')}"><small style="color:var(--error)" th:if="${#fields.hasErrors('categoryName')}" th:errors="*{categoryName}">Lỗi tên</small></div>
+          <div class="field" style="margin-top:18px"><label for="description">Mô tả</label><textarea id="description" th:field="*{description}" maxlength="500" rows="4"></textarea><small style="color:var(--error)" th:if="${#fields.hasErrors('description')}" th:errors="*{description}">Lỗi mô tả</small></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:24px"><a class="btn btn-outline" th:href="@{/categories}">Hủy</a><button class="btn btn-primary" type="submit" th:text="${categoryId == null} ? 'Thêm danh mục' : 'Lưu thay đổi'">Lưu</button></div>
+        </form>
+      </div>
+    </main>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div>
+</div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
