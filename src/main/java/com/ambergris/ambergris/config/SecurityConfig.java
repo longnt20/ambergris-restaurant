@@ -32,6 +32,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/tables/new", "/tables/*/edit").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.POST, "/tables", "/tables/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.POST, "/sessions/*/orders/*/items/*/status").hasAnyRole("ADMIN", "MANAGER", "WAITER", "KITCHEN")
+                        .requestMatchers("/sessions/*/bill", "/sessions/*/bill/new").hasAnyRole("ADMIN", "MANAGER", "CASHIER")
                         .requestMatchers(HttpMethod.POST, "/sessions", "/sessions/**", "/orders", "/orders/**").hasAnyRole("ADMIN", "MANAGER", "WAITER")
                         .requestMatchers("/bills", "/bills/**").hasAnyRole("ADMIN", "MANAGER", "CASHIER")
                         .anyRequest().authenticated())

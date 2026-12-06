@@ -23,10 +23,10 @@ Các giá trị đang có trong dữ liệu mẫu: phiên `ACTIVE/CLOSED`; order
 |---|---|---:|---:|
 | ADMIN | `admin01` | Có | Có |
 | MANAGER | `manager01` | Có | Chưa |
-| WAITER | `waiter01`, `waiter02` | Có | Chưa |
-| CASHIER | `cashier01` | Có | Chưa |
+| WAITER | `waiter01` / `waiter02` | Có | Có / Chưa |
+| CASHIER | `cashier01` | Có | Có |
 
-Kết quả trên chỉ kiểm tra trạng thái và khả năng phân tích hash BCrypt; chưa xác nhận đăng nhập bằng mật khẩu demo. Chủ dự án đã chọn chạy `reset-account-password.ps1` tương tác cho `manager01`, ít nhất một tài khoản WAITER (`waiter01`) và `cashier01`. `waiter02` chỉ cần đặt lại nếu sẽ dùng trong demo. Script nhập mật khẩu ẩn và không ghi vào Git/chat. Chạy lại audit sau khi đặt lại; chỉ xem tài khoản sẵn sàng khi cột BCrypt đạt ít nhất 1 cho mỗi vai trò và đăng nhập thực tế thành công.
+Audit đọc lại ngày 06/12/2026 cho thấy `admin01`, `waiter01`, `cashier01` có hash đúng dạng BCrypt; `manager01` và `waiter02` chưa có. Kết quả này chưa xác nhận đăng nhập bằng mật khẩu demo. Chủ dự án có thể chạy `reset-account-password.ps1` tương tác cho tài khoản còn thiếu; `waiter02` chỉ cần đặt lại nếu dùng trong demo. Script nhập mật khẩu ẩn và không ghi vào Git/chat. Chỉ xem tài khoản sẵn sàng khi có hash BCrypt và đăng nhập thực tế thành công.
 
 Chạy script một lần cho mỗi tài khoản từ thư mục dự án:
 

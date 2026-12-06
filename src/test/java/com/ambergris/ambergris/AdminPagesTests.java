@@ -22,6 +22,7 @@ import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.SessionService;
 import com.ambergris.ambergris.service.OrderService;
+import com.ambergris.ambergris.service.BillService;
 import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
@@ -45,6 +46,7 @@ class AdminPagesTests {
     @MockitoBean ReservationService reservations;
     @MockitoBean SessionService sessions;
     @MockitoBean OrderService orders;
+    @MockitoBean BillService bills;
     @MockitoBean TableStatusService tableStatus;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
@@ -235,6 +237,60 @@ class AdminPagesTests {
                 .andExpect(status().is3xxRedirection());
         mvc.perform(post("/sessions/7/orders/10/cancel").with(user("kitchen").roles("KITCHEN")).with(csrf()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cashierCanRenderBillListIssueDetailAndPrint() throws Exception {
+        when(bills.recent()).thenReturn(List.of());
+        when(bills.awaitingBills()).thenReturn(List.of(Map.of("SESSION_ID", 7L,
+                "NUMBER_OF_PEOPLE", 2, "TABLE_NAMES", "VIP 02")));
+        mvc.perform(get("/bills").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("VIP 02")));
+        var line = new BillService.Line("Tôm hùm", new BigDecimal("1.8"), "KG",
+                new BigDecimal("2850000"), new BigDecimal("5130000"), "SERVED");
+        when(bills.preview(7L)).thenReturn(new BillService.Preview(Map.of("SESSION_ID", 7L,
+                "STATUS", "ACTIVE", "NUMBER_OF_PEOPLE", 2, "TABLE_NAMES", "VIP 02"),
+                List.of(line), new BigDecimal("5130000"), null, true));
+        mvc.perform(get("/sessions/7/bill/new").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Điều chỉnh hóa đơn")));
+        var bill = Map.<String, Object>ofEntries(
+                Map.entry("BILL_ID", 12L), Map.entry("SESSION_ID", 7L),
+                Map.entry("TABLE_NAMES", "VIP 02"), Map.entry("EMPLOYEE_NAME", "Thu ngân"),
+                Map.entry("SESSION_STATUS", "ACTIVE"), Map.entry("STATUS", "ISSUED"),
+                Map.entry("PAYMENT_STATUS", "UNPAID"), Map.entry("SUBTOTAL_AMOUNT", new BigDecimal("5130000")),
+                Map.entry("DISCOUNT_AMOUNT", BigDecimal.ZERO), Map.entry("TAX_AMOUNT", BigDecimal.ZERO),
+                Map.entry("SERVICE_CHARGE_AMOUNT", BigDecimal.ZERO), Map.entry("FINAL_AMOUNT", new BigDecimal("5130000")));
+        when(bills.detail(12L)).thenReturn(new BillService.Detail(bill, List.of(line), List.of(),
+                BigDecimal.ZERO, new BigDecimal("5130000")));
+        mvc.perform(get("/bills/12").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Xác nhận thu tiền")))
+                .andExpect(content().string(containsString("5.130.000")));
+        mvc.perform(get("/bills/12/print").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Cảm ơn quý khách")));
+    }
+
+    @Test
+    void billRoutesRequireCashierRoleAndCsrf() throws Exception {
+        mvc.perform(get("/bills").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/sessions/7/bill/new").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sessions/7/bill").with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sessions/7/bill").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/bills/12/payments").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/bills/12/payments").with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        when(bills.issue(eq(7L), any(), any())).thenReturn(12L);
+        mvc.perform(post("/sessions/7/bill").with(user("cashier").roles("CASHIER")).with(csrf())
+                .param("discountAmount", "0").param("taxAmount", "0").param("serviceChargeAmount", "0"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/bills/12/payments").with(user("cashier").roles("CASHIER")).with(csrf())
+                .param("amount", "1000").param("paymentMethod", "CASH")
+                .param("requestKey", java.util.UUID.randomUUID().toString()))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test

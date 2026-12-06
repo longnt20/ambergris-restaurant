@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body><div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('bills')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page bill-page" id="main">
+      <div class="page-header"><div><h1>Hóa đơn và thanh toán</h1><p>Theo dõi hóa đơn, các khoản đã thu và phiên chờ lập hóa đơn.</p></div></div>
+      <section class="card card-body bill-list-section"><h2>Phiên chờ lập hóa đơn</h2>
+        <p th:if="${awaiting.isEmpty()}" class="bill-muted">Không có phiên cần lập hóa đơn.</p>
+        <div class="bill-list-grid" th:unless="${awaiting.isEmpty()}"><a class="bill-list-card" th:each="candidate : ${awaiting}" th:href="@{/sessions/{id}/bill/new(id=${candidate.get('SESSION_ID')})}"><span>Bàn <strong th:text="${candidate.get('TABLE_NAMES') ?: '—'}">Bàn</strong></span><span th:text="'Phiên #SS-' + ${candidate.get('SESSION_ID')} + ' · ' + ${candidate.get('NUMBER_OF_PEOPLE')} + ' khách'">Phiên</span><strong>Lập hóa đơn →</strong></a></div>
+      </section>
+      <section class="card card-body bill-list-section"><h2>Hóa đơn gần đây</h2>
+        <p th:if="${bills.isEmpty()}" class="bill-muted">Chưa có hóa đơn.</p>
+        <div class="table-wrap" th:unless="${bills.isEmpty()}"><table class="data-table"><thead><tr><th>Hóa đơn</th><th>Phiên / bàn</th><th>Ngày lập</th><th>Trạng thái</th><th>Tổng tiền</th><th></th></tr></thead><tbody><tr th:each="bill : ${bills}"><td th:text="'#HD-' + ${bill.id}">Mã</td><td th:text="'#SS-' + ${bill.sessionId} + ' · Bàn ' + (${bill.tables} ?: '—')">Phiên</td><td th:text="${bill.issuedAt}">Ngày</td><td><span class="badge" th:text="${#messages.msgOrNull('value.' + bill.paymentStatus) ?: bill.paymentStatus}">Trạng thái</span></td><td th:text="${bill.finalText}">0 ₫</td><td><a class="btn btn-outline" th:href="@{/bills/{id}(id=${bill.id})}">Chi tiết</a></td></tr></tbody></table></div>
+      </section>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div><script th:src="@{/js/app.js}"></script></body></html>

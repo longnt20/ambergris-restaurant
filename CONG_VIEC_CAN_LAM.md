@@ -15,9 +15,9 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 | M04 | Sơ đồ bàn và trạng thái suy ra từ dữ liệu Oracle | Thêm/sửa/ngừng bàn; ngăn mở phiên trùng phải kiểm tra cùng M08 |
 | M05 | Danh sách, tìm kiếm, thêm/sửa/kích hoạt/ngừng khách; kiểm tra liên hệ trùng | Hiển thị điểm tích lũy nếu schema có dữ liệu; nghiệm thu chọn khách mới khi đặt bàn |
 | M07 | Tạo/sửa/xác nhận/hủy đặt bàn, chọn nhiều bàn, kiểm tra sức chứa và trùng giờ trong transaction; nhận khách từ đặt bàn đã xác nhận | Lọc theo ngày/trạng thái; nghiệm thu trực quan và bằng tài khoản demo |
-| M08 | Mở phiên vãng lai/đặt bàn, khóa và kiểm tra bàn, trang chi tiết, đóng phiên khi hóa đơn đã trả đủ | Nghiệm thu trực quan và toàn luồng người dùng sau khi hoàn thành M09/M10 |
+| M08 | Mở phiên vãng lai/đặt bàn, khóa và kiểm tra bàn, trang chi tiết, đóng phiên khi hóa đơn đã trả đủ | Nghiệm thu trực quan và toàn luồng người dùng với M09/M10 trên ứng dụng thật |
 | M09 | POS theo phiên, tìm món/loại món, gửi nhiều đợt, snapshot giá Oracle, trạng thái món và hủy lượt | Nghiệm thu thao tác thật bằng tài khoản demo sau khi đặt lại BCrypt |
-| M10 | Trang danh sách hóa đơn chỉ đọc | Lập hóa đơn, ghi thanh toán và in |
+| M10 | Danh sách, lập hóa đơn, thu nhiều đợt, in, tự đóng phiên khi thu đủ | Nghiệm thu thao tác thật bằng tài khoản CASHIER/MANAGER |
 | M11 | Dashboard, báo cáo Oracle và Chart.js | Đối chiếu SQL, quyền xem chỉ số và giao diện Stitch trong trình duyệt |
 | M12 | Test MVC/bảo mật và một số test tích hợp Oracle có điều kiện | Test xuyên suốt phiên → order → payment; tài liệu/bằng chứng demo và backup |
 
@@ -26,7 +26,7 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 ### 1. Chuẩn bị dữ liệu và bảo mật cho demo
 
 - [x] Đối chiếu DDL Oracle thực tế cho `SERVICE_SESSIONS`, `SESSION_TABLES`, `ORDERS`, `ORDER_ITEMS`, `BILLS`, `PAYMENTS`: cột bắt buộc, CHECK, FK, UNIQUE, identity, trạng thái và phương thức thanh toán. Kết quả ở [ORACLE_SCHEMA_AUDIT.md](ORACLE_SCHEMA_AUDIT.md); không sửa schema.
-- [ ] Hoàn tất tài khoản demo: audit xác nhận nhân viên liên kết đang hoạt động cho cả bốn vai trò, nhưng chỉ `admin01` có hash đúng dạng BCrypt. Chủ dự án sẽ chạy `reset-account-password.ps1` tương tác cho `manager01`, `waiter01`, `cashier01` (và `waiter02` nếu dùng). Sau đó chạy lại audit và thử đăng nhập thật; không ghi mật khẩu vào repository/chat.
+- [ ] Hoàn tất tài khoản demo: audit đọc lại 06/12 xác nhận `admin01`, `waiter01`, `cashier01` có hash đúng dạng BCrypt và nhân viên liên kết hoạt động; `manager01` (và `waiter02` nếu dùng) còn cần chạy `reset-account-password.ps1`. Sau đó thử đăng nhập thật; không ghi mật khẩu vào repository/chat.
 - [x] Kiểm tra quyền server cho các route ghi dự kiến và CSRF cho POST. `/api/test-db` chỉ tồn tại khi bật Spring profile `demo`, vẫn giới hạn ADMIN/MANAGER; mặc định không có endpoint chẩn đoán. Các route `/api/**` khác bị từ chối.
 
 ### 2. M07 + M08 — Nhận khách và phiên phục vụ
@@ -42,7 +42,7 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 ### 3. M09 — Gọi món POS
 
-**Cập nhật 06/12/2026:** Đã triển khai POS theo hai màn hình Stitch desktop/mobile. Bài kiểm tra Oracle đã ghi và dọn dữ liệu tạm, xác nhận giá snapshot, kg thập phân, nhiều lượt, trạng thái, hủy, món ngừng bán, phiên đóng/hóa đơn đã chốt và rollback. Ảnh Thymeleaf preview trong Chrome ở 1280/768/390 px cùng thao tác thêm món nằm trong `target/visual-qa/`. Chưa nghiệm thu đăng nhập và thao tác thật bằng các tài khoản demo sau khi đặt lại BCrypt; M10 vẫn chưa có.
+**Cập nhật 06/12/2026:** Đã triển khai POS theo hai màn hình Stitch desktop/mobile. Bài kiểm tra Oracle đã ghi và dọn dữ liệu tạm, xác nhận giá snapshot, kg thập phân, nhiều lượt, trạng thái, hủy, món ngừng bán, phiên đóng/hóa đơn đã chốt và rollback. Ảnh Thymeleaf preview trong Chrome ở 1280/768/390 px cùng thao tác thêm món nằm trong `target/visual-qa/`. Chưa nghiệm thu đăng nhập và thao tác thật bằng các tài khoản demo.
 
 - [x] Tạo trang POS theo phiên ở `/sessions/{id}/orders` bằng dữ liệu món còn bán từ Oracle; có tìm kiếm và chọn loại món.
 - [x] Nhập số lượng theo suất hoặc kg thập phân, ghi chú và gọi thêm nhiều lần.
@@ -54,11 +54,14 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 ### 4. M10 — Hóa đơn, thanh toán và đóng phiên
 
-- [ ] Lập tối đa một hóa đơn cho mỗi phiên; tổng hợp order hợp lệ và bỏ món hủy. Kiểm tra discount, thuế/phí theo schema và quy tắc đã xác nhận.
-- [ ] Tạo trang chi tiết/in hóa đơn; hiển thị tạm tính, giảm giá, tổng phải trả, đã thu và còn thiếu.
-- [ ] Ghi payment tiền mặt/chuyển khoản theo các giá trị DB cho phép; từ chối số tiền không dương, quá số còn lại và giao dịch lặp.
-- [ ] Khóa hóa đơn khi thu tiền; cập nhật payment, bill và đóng phiên trong transaction khi đã trả đủ.
-- [ ] Test thanh toán đủ/thiếu/trùng, hai thu ngân đồng thời, lỗi giữa transaction, trạng thái hóa đơn và bàn được giải phóng.
+**Cập nhật 06/12/2026:** Đã triển khai theo hai màn hình Stitch hóa đơn desktop/mobile. Bài Oracle ghi dữ liệu tạm rồi dọn sạch, kiểm tra lập một hóa đơn, bỏ món hủy, số tiền nhập sai/trùng/vượt mức, thu một phần/đủ, hai yêu cầu thu đủ đồng thời và rollback khi đóng phiên đặt bàn thất bại. Đã xem ảnh Thymeleaf trong Chrome ở 1280/390 px tại `target/visual-qa/`. Thuế, phí và giảm giá nhập thành số tiền; không dùng tỷ lệ mẫu trong Stitch làm quy tắc nghiệp vụ.
+
+- [x] Lập tối đa một hóa đơn cho mỗi phiên; tổng hợp order hợp lệ và bỏ món hủy. Kiểm tra discount, thuế/phí theo schema; nhập số tiền theo quyết định thu ngân vì chưa có chính sách tỷ lệ được xác nhận.
+- [x] Tạo trang chi tiết/in hóa đơn; hiển thị tạm tính, giảm giá, tổng phải trả, đã thu và còn thiếu.
+- [x] Ghi payment tiền mặt/chuyển khoản theo các giá trị DB cho phép; từ chối số tiền không dương, quá số còn lại và giao dịch lặp.
+- [x] Khóa hóa đơn khi thu tiền; cập nhật payment, bill và đóng phiên trong transaction khi đã trả đủ.
+- [x] Test thanh toán đủ/thiếu/trùng, hai yêu cầu đồng thời, lỗi giữa transaction, trạng thái hóa đơn và bàn được giải phóng.
+- [ ] Nghiệm thu trình duyệt trên ứng dụng Oracle bằng tài khoản CASHIER/MANAGER; kiểm tra thao tác in thực tế và luồng người dùng đầy đủ.
 
 ### 5. Hoàn thiện các màn hình P0 đã có backend
 
@@ -72,8 +75,8 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 - [ ] So sánh từng trang có backend với HTML Stitch tương ứng; kiểm tra desktop 1280 px, tablet 768 px, mobile 390 px. Hiện chỉ login/register đã được so sánh trên desktop; ảnh 390 px từ Edge chưa xác minh đúng viewport.
 - [ ] Kiểm tra trạng thái loading, rỗng, lỗi, thông báo thành công/thất bại, form validation, bàn phím, focus và nút xác nhận; không hiện thao tác ghi khi chưa có backend.
-- [ ] Chạy `mvnw.cmd test` sau từng giai đoạn; chạy bộ Oracle integration với cấu hình được README hướng dẫn. Bốn test Oracle được bỏ qua khi chạy test mặc định.
-- [ ] Bổ sung test nghiệp vụ cho M08–M10 và kịch bản end-to-end đăng nhập → đặt/nhận khách → phiên → gọi món kg/suất → hóa đơn → thanh toán → bàn trống.
+- [x] Chạy `mvnw.cmd test` sau từng giai đoạn; chạy bộ Oracle integration với cấu hình được README hướng dẫn. Các test Oracle có điều kiện được bỏ qua khi chạy test mặc định.
+- [ ] Chạy kịch bản end-to-end trong trình duyệt: đăng nhập → đặt/nhận khách → phiên → gọi món kg/suất → hóa đơn → thanh toán → bàn trống. Test service/MVC M08–M10 đã có.
 - [ ] Đối chiếu số liệu dashboard/báo cáo với SQL để tránh cộng trùng; chụp bằng chứng SELECT/INSERT/UPDATE/DELETE cho chương 6 Oracle.
 - [ ] Chuẩn bị dữ liệu và tài khoản demo, backup Oracle, thử khởi động từ đầu, hoàn thiện README/báo cáo/slide/video và luyện kịch bản bảo vệ.
 

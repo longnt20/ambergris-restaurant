@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body><div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('bills')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page bill-page" id="main">
+      <div class="page-header"><div><a th:href="@{/sessions/{id}(id=${sessionId})}">← Phiên phục vụ</a><h1>Lập hóa đơn</h1><p th:text="'Phiên #SS-' + ${sessionId} + ' · Bàn ' + (${preview.session.get('TABLE_NAMES') ?: '—'})">Phiên</p></div></div>
+      <div class="notice notice-warning" th:if="${preview.existingBillId != null}">Phiên đã có hóa đơn. <a th:href="@{/bills/{id}(id=${preview.existingBillId})}">Mở hóa đơn hiện có</a>.</div>
+      <div class="notice notice-warning" th:if="${!preview.ready}">Chỉ lập hóa đơn khi phiên có món hợp lệ và mọi món chưa hủy đã phục vụ.</div>
+      <div class="bill-workspace"><section class="card card-body bill-invoice"><p class="bill-eyebrow">AMBERGRIS LONG DIÊN HƯƠNG · DỰ KIẾN HÓA ĐƠN</p><h2 th:text="'Phiên #SS-' + ${sessionId}">Phiên</h2><p class="bill-muted" th:text="'Bàn ' + (${preview.session.get('TABLE_NAMES') ?: '—'})">Bàn</p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Món ăn</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody><tr th:each="line : ${preview.lines}"><td th:text="${line.name}">Món</td><td th:text="${line.quantity} + ' ' + (${#messages.msgOrNull('value.' + line.unit) ?: line.unit})">SL</td><td th:text="${line.unitPriceText}">Giá</td><td th:text="${line.totalText}">Tổng</td></tr></tbody></table></div>
+        <div class="bill-totals"><div><span>Tạm tính từ các món chưa hủy</span><strong th:text="${preview.subtotalText}">0 ₫</strong></div></div>
+      </section><aside class="card card-body bill-checkout"><h2>Điều chỉnh hóa đơn</h2><p class="bill-muted">Nhập số tiền đã được phê duyệt. Hệ thống không tự áp dụng tỷ lệ thuế hoặc giảm giá.</p>
+        <form th:object="${form}" th:action="@{/sessions/{id}/bill(id=${sessionId})}" method="post" class="bill-form">
+          <div class="notice notice-warning" th:each="error : ${#fields.allErrors()}" th:text="${error}">Lỗi</div>
+          <div class="field"><label for="discount">Giảm giá (₫)</label><input id="discount" type="number" min="0" step="0.01" required th:field="*{discountAmount}"></div>
+          <div class="field"><label for="tax">Thuế (₫)</label><input id="tax" type="number" min="0" step="0.01" required th:field="*{taxAmount}"></div>
+          <div class="field"><label for="service">Phí phục vụ (₫)</label><input id="service" type="number" min="0" step="0.01" required th:field="*{serviceChargeAmount}"></div>
+          <div class="bill-total-highlight"><span>Tạm tính</span><strong th:text="${preview.subtotalText}">0 ₫</strong></div>
+          <button class="btn btn-primary bill-primary" type="submit" th:disabled="${!preview.ready or preview.existingBillId != null or preview.session.get('STATUS') != 'ACTIVE'}"><i class="bi bi-receipt" aria-hidden="true"></i>Lập hóa đơn</button>
+        </form>
+      </aside></div>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div><script th:src="@{/js/app.js}"></script></body></html>
