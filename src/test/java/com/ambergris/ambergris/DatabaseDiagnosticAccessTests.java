@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import com.ambergris.ambergris.service.AccountStateService;
+import static org.mockito.ArgumentMatchers.any;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,6 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class DatabaseDiagnosticAccessTests {
     @Autowired MockMvc mvc;
     @MockitoBean JdbcTemplate jdbc;
+    @MockitoBean AccountStateService accountState;
+    @BeforeEach void activeMockAccounts() { when(accountState.matches(any())).thenReturn(true); }
 
     @Test
     void diagnosticRequiresManagerAndDemoProfile() throws Exception {

@@ -45,8 +45,14 @@ html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);fo
 .auth-form .field input{border-color:#c4c6cb}.auth-form .btn{margin-top:20px}
 .auth-copyright{position:absolute;bottom:26px;left:24px;right:24px;text-align:center;font-size:13px;color:var(--ink)}
 .auth-register{width:min(100%,576px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.auth-register .register-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.auth-register .register-fields>.register-username,.auth-register .register-fields>.register-note,.auth-register .register-fields>.btn{grid-column:1/-1}.auth-register .register-fields>.btn{width:100%}.invite-output{margin-bottom:20px}.invite-output p{margin:8px 0}.invite-output input{width:min(100%,620px);min-height:44px;margin-right:8px;padding:8px 12px;border:1px solid var(--line);border-radius:8px}.row-actions select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .auth-register>h2,.auth-register>p,.auth-register>.notice,.auth-register>.btn,.auth-register>.footnote,.auth-register>.register-username{grid-column:1/-1}
 .auth-register .field{margin:10px 0}.auth-register .notice{margin:4px 0 12px}.auth-register .footnote{margin-top:16px}
+.employee-table .data-table{min-width:880px}
+.employee-table .data-table th,.employee-table .data-table td{padding:10px 8px;font-size:12px}
+.employee-table .row-actions{gap:4px}
+.employee-table .row-actions .btn{min-height:36px;padding:6px 8px;font-size:12px}
+@media(max-width:650px){.reports-page .stats article strong{font-size:18px;letter-spacing:-.02em;overflow-wrap:anywhere}}
 .stitch-dialog{border:1px solid var(--stitch-border);border-radius:16px;box-shadow:0 24px 64px #1c242b25;padding:24px;max-width:min(480px,calc(100vw - 32px))}
 .stitch-dialog::backdrop{background:#1c242b66}.stitch-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .stitch-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;border-top:1px solid var(--stitch-border);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -55,5 +61,5 @@ html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);fo
 @keyframes stitch-skeleton{to{background-position-x:-200%}}
 @media(max-width:900px){.app-shell{display:block}.sidebar{width:260px}.page{padding:20px 18px}}
 @media(max-width:800px){.auth-visual{min-height:84px;padding:18px 22px}.auth-visual > div,.auth-visual > small{display:none}.auth-form-wrap{padding:28px 18px 80px;min-height:calc(100vh - 84px)}}
-@media(max-width:650px){.page{padding:18px 14px}.auth-page{display:block}.auth-form{padding:24px}.auth-form h2{font-size:24px}.auth-register{grid-template-columns:1fr}.data-table th,.data-table td{padding:12px}.dashboard-kpis{gap:8px}}
+@media(max-width:650px){.page{padding:18px 14px}.auth-page{display:block}.auth-form{padding:24px}.auth-form h2{font-size:24px}.auth-register,.auth-register .register-fields{grid-template-columns:1fr}.data-table th,.data-table td{padding:12px}.dashboard-kpis{gap:8px}}
 @media(prefers-reduced-motion:reduce){.stitch-skeleton{animation:none}}

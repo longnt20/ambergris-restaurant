@@ -22,6 +22,9 @@ public class GlobalViewModel {
     @ModelAttribute("canManage")
     public boolean manage(Authentication authentication) { return canManage(authentication); }
 
+    @ModelAttribute("canManageAccounts")
+    public boolean manageAccounts(Authentication authentication) { return hasRole(authentication, "ROLE_ADMIN"); }
+
     @ModelAttribute("canBills")
     public boolean bills(Authentication authentication) { return canBills(authentication); }
 

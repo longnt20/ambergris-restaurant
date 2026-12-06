@@ -14,10 +14,10 @@ The Stitch manifest specifies slate `#1C242B`, white `#FFFFFF`, coral `#FF8A72`,
 ## Phases
 
 1. Design system: apply Stitch tokens over existing CSS; establish reusable Thymeleaf fragments and CSS primitives for page heading, status, feedback, table, forms and cards. Keep the app's current Bootstrap behavior.
-2. Authentication: align login and register visually. Registration remains preview only until a secure employee invitation/account creation backend exists.
+2. Authentication: align login and register visually. P1 added admin-issued, one-use invitation links and BCrypt password activation; final live-user QA remains.
 3. Admin shell and existing pages: align sidebar, header, dashboard, tables, categories, menu, customers, reservations and reports. Preserve real Oracle data and existing POST forms.
 4. Business flow: add backend services and pages for session admission, POS orders, bill/payment/print. Implement transactions, authorization and Oracle constraint checks before enabling actions.
-5. Secondary modules: table/employee/account write flows, then optional public home. No public booking page before the main demo flow is stable.
+5. Secondary modules: table/employee/account write flows are implemented; P1 adds invitation activation and report charts. Public home remains a P2 item after the main demo flow is stable.
 6. Verification: compile and run tests per phase; check each route and responsive widths 1280, 768 and 390 in a browser when an authenticated Oracle-backed app is available. Compare with Stitch HTML and images. Record unverified screens.
 
 ## Integration rules

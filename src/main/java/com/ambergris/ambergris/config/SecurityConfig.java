@@ -9,6 +9,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpMethod;
+import com.ambergris.ambergris.service.AccountStateService;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -17,13 +19,14 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AccountStateService accountState) throws Exception {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/vendor/**", "/favicon.ico", "/login", "/register", "/error").permitAll()
                         .requestMatchers("/api/test-db").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/**").denyAll()
-                        .requestMatchers("/users", "/users/**", "/employees", "/employees/**", "/reports", "/reports/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/users", "/users/**").hasRole("ADMIN")
+                        .requestMatchers("/employees", "/employees/**", "/reports", "/reports/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/categories/new", "/categories/*/edit", "/menu-items/new", "/menu-items/*/edit", "/customers/new", "/customers/*/edit").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.POST, "/categories", "/categories/**", "/menu-items", "/menu-items/**", "/customers", "/customers/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/reservations/new", "/reservations/*/edit").hasAnyRole("ADMIN", "MANAGER", "WAITER")
@@ -38,6 +41,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/dashboard", false).permitAll())
                 .logout(Customizer.withDefaults())
+                .addFilterAfter(new AccountStateFilter(accountState), SecurityContextHolderFilter.class)
                 .build();
     }
 }

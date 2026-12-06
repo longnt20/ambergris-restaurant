@@ -5,7 +5,7 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Screen | Screen ID | Module | Current route/view | Implementation state |
 |---|---|---|---|---|
 | Đăng nhập | `node_10567561340940112745` | M03 | `/login`, `auth/login` | Working, visual alignment needed |
-| Đăng ký tài khoản | `node_2162723033723997034` | M03 | `/register`, `auth/register` | Preview, no safe registration backend |
+| Đăng ký tài khoản | `node_2162723033723997034` | M03 | `GET/POST /register`, `auth/register` | Invitation token activation, password setup; Chrome preview at 1280/390 px |
 | Tổng quan nhà hàng | `node_12346521482900019706` | M11 | `/dashboard`, `dashboard/index` | Oracle-backed |
 | Trang chủ công khai | `node_6904788157340709754` | P2 | None | Deferred public site |
 | Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index`; `/tables/new`, `tables/form` | Oracle-backed create/edit/disable with active-session guard |
@@ -16,9 +16,9 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Danh mục món ăn | `node_598049850732370965` | M01 | `/categories`, `module/list` and `categories/form` | Working CRUD |
 | Thực đơn | `node_3278575520841748580` | M02 | `/menu-items`, `menu/index` and `menu/form` | Category JOIN, category/status filters and soft deactivation |
 | Khách hàng | `node_3866469909240510011` | M05 | `/customers`, `module/list` and `customers/form` | Working CRUD |
-| Nhân viên | `node_6655568672066997796` | M06 | `/employees`, `module/list` | Read only |
-| Tài khoản và phân quyền | `node_2425900729818186081` | M03/M06 | `/users`, `module/list` | Read only |
-| Thống kê doanh thu & Báo cáo | `node_7916959252881378588` | M11 | `/reports`, `reports/index` | Oracle-backed |
+| Nhân viên | `node_6655568672066997796` | M06 | `/employees`, `employees/index` and `employees/form` | Create/edit/deactivate/reactivate; Chrome preview at 1280/390 px |
+| Tài khoản và phân quyền | `node_2425900729818186081` | M03/M06 | `/users`, `users/index` | Admin invitation, role/lock/reset; Chrome preview at 1280/390 px |
+| Thống kê doanh thu & Báo cáo | `node_7916959252881378588` | M11 | `/reports`, `reports/index` | Oracle payment totals, daily/method/area charts; Chrome preview at 1280/390 px |
 | 403 | `node_17660650039064170423` | M00/M03 | `error/403` | Existing |
 | 404 | `node_4902366562762728670` | M00 | `error/404` | Existing |
 | 500 | `node_12596020417047108492` | M00 | `error/500` | Existing |

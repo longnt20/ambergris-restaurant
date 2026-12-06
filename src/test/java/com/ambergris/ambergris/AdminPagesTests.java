@@ -29,9 +29,13 @@ import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.TableService;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
+import com.ambergris.ambergris.service.AccountStateService;
+import com.ambergris.ambergris.service.AccountService;
+import com.ambergris.ambergris.service.EmployeeService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -53,6 +57,12 @@ class AdminPagesTests {
     @MockitoBean TableService tables;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
+    @MockitoBean AccountStateService accountState;
+    @MockitoBean AccountService accountService;
+    @MockitoBean EmployeeService employees;
+
+    @BeforeEach
+    void activeMockAccounts() { when(accountState.matches(any())).thenReturn(true); }
 
     @Test
     void publicLoginRendersAndAdminRequiresAuthentication() throws Exception {
@@ -88,6 +98,18 @@ class AdminPagesTests {
     }
 
     @Test
+    void cashierCannotViewRevenue() throws Exception {
+        when(dashboardService.load(any(LocalDate.class))).thenReturn(
+                new DashboardService.Dashboard(BigDecimal.valueOf(1250000), BigDecimal.valueOf(5000000), 0, 0, 0, 0, 0, 0,
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null));
+        mvc.perform(get("/dashboard").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Doanh thu trong ngày"))));
+        mvc.perform(get("/reports").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void managerCanRenderPagedModuleList() throws Exception {
         var category = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("categories")).findFirst().orElseThrow();
         var snapshot = new ModuleReadService.Snapshot(List.of("CATEGORY_NAME"),
@@ -106,6 +128,50 @@ class AdminPagesTests {
         mvc.perform(get("/categories/new").with(user("manager").roles("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tên danh mục")));
+    }
+
+    @Test
+    void employeeAndAccountPagesRenderWithServerRoles() throws Exception {
+        when(employees.list(eq(""), eq(""), eq(""), eq(1))).thenReturn(new EmployeeService.EmployeePage(
+                List.of(new EmployeeService.EmployeeRow(21L, "Lê Văn Hùng", "0901000000", "WAITER",
+                        LocalDate.of(2026, 1, 2), BigDecimal.valueOf(11000000), null, null, true)), 1, 1, 1));
+        mvc.perform(get("/employees").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Lê Văn Hùng")));
+        mvc.perform(get("/employees/new").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Mức lương")));
+        mvc.perform(post("/employees").with(user("manager").roles("MANAGER"))
+                .param("fullName", "Nhân viên").param("hireDate", "2026-01-02")
+                .param("salary", "10000000").param("position", "WAITER"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/users").with(user("manager").roles("MANAGER"))).andExpect(status().isForbidden());
+        when(accountService.list(eq(""), eq(""), eq(""), eq(1))).thenReturn(new AccountService.AccountPage(List.of(), 0, 1, 1));
+        when(accountService.unassignedEmployees()).thenReturn(List.of());
+        mvc.perform(get("/users").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Cấp tài khoản và phân quyền")));
+    }
+
+    @Test
+    void inviteAndActivationRequireAdminOrValidCsrf() throws Exception {
+        mvc.perform(post("/users/invitations").with(user("manager").roles("MANAGER")).with(csrf())
+                .param("employeeId", "21").param("username", "employee21").param("role", "WAITER"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/users/invitations").with(user("admin").roles("ADMIN"))
+                .param("employeeId", "21").param("username", "employee21").param("role", "WAITER"))
+                .andExpect(status().isForbidden());
+        when(accountService.invite(any())).thenReturn(new AccountService.Invitation("signed-token", "employee21"));
+        mvc.perform(post("/users/invitations").with(user("admin").roles("ADMIN")).with(csrf())
+                .param("employeeId", "21").param("username", "employee21").param("role", "WAITER"))
+                .andExpect(status().is3xxRedirection());
+        when(accountService.preview("signed-token")).thenReturn(new AccountService.InvitePreview(9L, 21L,
+                "employee21", "Lê Văn Hùng", "employee@example.invalid", "0901000000", "WAITER"));
+        mvc.perform(get("/register").param("invite", "signed-token"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Lê Văn Hùng")));
+        mvc.perform(post("/register").param("invite", "signed-token").param("password", "StrongPassword123!")
+                .param("confirmPassword", "StrongPassword123!"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/register").with(csrf()).param("invite", "signed-token")
+                .param("password", "StrongPassword123!").param("confirmPassword", "StrongPassword123!"))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test
@@ -346,8 +412,9 @@ class AdminPagesTests {
                 new ReportService.Report(BigDecimal.valueOf(1250000), 2, 3, BigDecimal.valueOf(625000),
                         List.of(Map.of("REPORT_DATE", "05/12/2026", "TOTAL", BigDecimal.valueOf(1250000))),
                         List.of(Map.of("METHOD", "CASH", "TOTAL", BigDecimal.valueOf(1250000))),
-                        List.of(), null));
-        mvc.perform(get("/reports").with(user("manager").roles("MANAGER")))
+                        List.of(), List.of(), null));
+        mvc.perform(get("/reports").param("from", "2026-12-01").param("through", "2026-12-06")
+                .with(user("manager").roles("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Doanh thu đã thu")))
                 .andExpect(content().string(containsString("05/12/2026")));

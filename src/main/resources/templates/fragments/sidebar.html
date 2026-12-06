@@ -47,7 +47,7 @@
 <a class="nav-link" th:if="${canManage}" th:classappend="${active == 'employees'} ? ' active'" th:href="@{/employees}">
 <i class="bi bi-person-badge nav-icon" aria-hidden="true">
 </i>Nhân viên</a>
-<a class="nav-link" th:if="${canManage}" th:classappend="${active == 'users'} ? ' active'" th:href="@{/users}">
+<a class="nav-link" th:if="${canManageAccounts}" th:classappend="${active == 'users'} ? ' active'" th:href="@{/users}">
 <i class="bi bi-shield-lock nav-icon" aria-hidden="true">
 </i>Tài khoản và phân quyền</a>
 <div th:if="${canManage}" class="nav-label">BÁO CÁO</div>

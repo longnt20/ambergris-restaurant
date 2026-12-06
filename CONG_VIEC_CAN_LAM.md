@@ -82,6 +82,8 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 ## P1 — Sau khi luồng P0 ổn định
 
+**Cập nhật 06/12/2026:** Mã nguồn P1 đã có CRUD/ngừng nhân viên, quản lý tài khoản chỉ ADMIN, liên kết mời/kích hoạt/đặt lại mật khẩu một lần, báo cáo ngày/phương thức/khu vực và các fragment đang dùng. Test MVC/CSRF, `P1OracleIntegrationTests` và render dữ liệu Oracle thật bằng `P1OraclePageTests` đã đạt; ảnh Thymeleaf trong Chrome ở 1280/390 px nằm trong `target/visual-qa/`. Các ô dưới đây chờ nghiệm thu thao tác trực tiếp trên ứng dụng bằng tài khoản demo, kiểm tra liên kết mời qua kênh nội bộ và đối chiếu trực quan cuối với Stitch (Stitch không trả screenshot riêng cho từng màn hình). `LoadingSkeleton` giữ ở mức CSS vì các trang hiện render đồng bộ, chưa có màn hình dùng skeleton.
+
 - [ ] M06: thêm/sửa/ngừng nhân viên; quản lý tài khoản, vai trò, khóa tài khoản và đặt lại mật khẩu qua quy trình an toàn.
 - [ ] M03: thiết kế và triển khai quy trình mời/kích hoạt nhân viên trước khi bật nút gửi trên trang `/register`; hiện trang này chỉ là bản xem trước.
 - [ ] M11: hoàn thiện báo cáo, bộ lọc và biểu đồ còn thiếu; đối chiếu số liệu với SQL và phân quyền xem doanh thu.

@@ -18,11 +18,7 @@
       <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
       <div class="card" th:if="${snapshot.error == null}">
         <div class="card-body">
-          <form class="toolbar" method="get" th:action="@{/{key}(key=${module.key})}">
-            <div class="field"><label for="search">Tìm theo tên, mã hoặc liên hệ</label><input id="search" name="q" type="search" th:value="${snapshot.query}" placeholder="Nhập từ khóa"></div>
-            <button class="btn btn-outline" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Tìm kiếm</button>
-            <strong style="margin-left:auto" th:text="'Tổng số: ' + ${snapshot.count}">Tổng số</strong>
-          </form>
+          <div th:replace="~{fragments/ui :: filterBar(${module.key},${snapshot.query},${snapshot.count})}"></div>
         </div>
         <div class="table-wrap" th:if="${!snapshot.rows.isEmpty()}">
           <table class="data-table">
@@ -31,11 +27,7 @@
           </table>
         </div>
         <div th:if="${snapshot.rows.isEmpty()}" th:replace="~{fragments/ui :: emptyState('Không có dữ liệu phù hợp', 'Thử tìm với từ khóa khác.')}"></div>
-        <div class="card-body" th:if="${snapshot.pages > 1}" style="display:flex;align-items:center;justify-content:space-between">
-          <a class="btn btn-outline" th:if="${snapshot.page > 1}" th:href="@{/{key}(key=${module.key},q=${snapshot.query},page=${snapshot.page - 1})}">Trang trước</a>
-          <span th:text="'Trang ' + ${snapshot.page} + '/' + ${snapshot.pages}">Trang</span>
-          <a class="btn btn-outline" th:if="${snapshot.page < snapshot.pages}" th:href="@{/{key}(key=${module.key},q=${snapshot.query},page=${snapshot.page + 1})}">Trang sau</a>
-        </div>
+        <div th:if="${snapshot.pages > 1}" th:replace="~{fragments/ui :: pagination(${module.key},${snapshot.query},${snapshot.page},${snapshot.pages})}"></div>
       </div>
     </main>
     <footer th:replace="~{fragments/footer :: footer}"></footer>

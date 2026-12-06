@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,6 +46,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Run explicitly against a disposable or development Oracle schema with -Dambergris.oracle.it=true. */
@@ -95,9 +98,16 @@ class OracleIntegrationTests {
         assertEquals(names.getFirst(), details.getUsername());
         assertTrue(passwordEncoder.matches(oneTimePassword, details.getPassword()));
         assertFalse(details.getAuthorities().isEmpty());
-        mvc.perform(formLogin("/login").user(names.getFirst()).password(oneTimePassword))
+        var login = mvc.perform(formLogin("/login").user(names.getFirst()).password(oneTimePassword))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(authenticated().withUsername(names.getFirst()));
+                .andExpect(authenticated().withUsername(names.getFirst())).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(session);
+        mvc.perform(get("/dashboard").session(session)).andExpect(status().isOk());
+        passwordReset.resetExistingActiveAccount(names.getFirst(), UUID.randomUUID().toString() + UUID.randomUUID());
+        mvc.perform(get("/dashboard").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?revoked"));
     }
 
     @Test

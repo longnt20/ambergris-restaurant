@@ -43,7 +43,7 @@ public class AdminPageController {
         return "dashboard/index";
     }
 
-    @GetMapping({"/categories", "/tables", "/customers", "/employees", "/users", "/orders"})
+    @GetMapping({"/categories", "/tables", "/customers", "/orders"})
     public String module(HttpServletRequest request, Model model, Authentication authentication,
                          @RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = "1") int page) {

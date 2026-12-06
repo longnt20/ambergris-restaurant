@@ -8,7 +8,6 @@ import java.util.Set;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Service;
 /** Authenticates existing Oracle accounts only; never creates a fallback account. */
 @Service
 public class OracleUserDetailsService implements UserDetailsService {
-    private static final Set<String> ROLES = Set.of("ADMIN", "MANAGER", "WAITER", "CASHIER");
+    private static final Set<String> ROLES = Set.of("ADMIN", "MANAGER", "WAITER", "CASHIER", "KITCHEN");
     private final JdbcTemplate jdbc;
 
     public OracleUserDetailsService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -43,7 +42,8 @@ public class OracleUserDetailsService implements UserDetailsService {
             if (!active(row.get(activeColumn)) || !ROLES.contains(role) || !hash.matches("^\\$2[aby]\\$.{56}$")) throw invalid();
             Object employeeId = row.get(employeeColumn);
             if (employeeId == null || !employeeActive(employeeId)) throw invalid();
-            return new User(string(row.get(loginColumn)), hash, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+            return new AccountPrincipal(string(row.get(loginColumn)), hash,
+                    List.of(new SimpleGrantedAuthority("ROLE_" + role)));
         } catch (DataAccessException | IllegalStateException ex) {
             throw invalid();
         }

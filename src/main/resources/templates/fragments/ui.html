@@ -10,11 +10,17 @@
     <span th:text="${description}">Thử lại sau.</span>
   </div>
   <div class="notice" th:fragment="toast(message)" role="status" aria-live="polite" th:text="${message}">Đã lưu.</div>
+  <div th:fragment="feedback"><div class="notice" role="status" th:if="${successMessage}" th:text="${successMessage}"></div><div class="notice notice-warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div></div>
   <div class="notice notice-warning" th:fragment="error(message)" role="alert" th:text="${message}">Có lỗi xảy ra.</div>
-  <nav class="stitch-pagination" th:fragment="pagination(basePath, query, page, pages)" aria-label="Phân trang">
-    <a class="btn btn-outline" th:if="${page > 1}" th:href="@{${basePath}(q=${query},page=${page - 1})}">Trang trước</a>
+  <section class="card card-body" th:fragment="chartCard(title, description, canvasId, empty)" aria-label="Biểu đồ"><h3 class="section-title" th:text="${title}">Biểu đồ</h3><p class="cell-subtitle" th:text="${description}"></p><p class="chart-empty" th:if="${empty}">Chưa có dữ liệu trong khoảng ngày đã chọn.</p><div style="height:300px" th:unless="${empty}"><canvas th:id="${canvasId}" th:attr="aria-label=${title}" role="img"></canvas></div></section>
+  <span class="badge" th:fragment="statusBadge(label,tone)" th:attr="data-tone=${tone}" th:text="${label}">Trạng thái</span>
+  <div class="notice notice-warning" th:fragment="errorState(message)" role="alert" th:text="${message}">Không thể tải dữ liệu.</div>
+  <div class="field" th:fragment="dateField(name,label,value)"><label th:for="${name}" th:text="${label}">Ngày</label><input th:id="${name}" th:name="${name}" type="date" th:value="${value}" required></div>
+  <form class="toolbar" th:fragment="filterBar(key,query,count)" method="get" th:action="@{/{key}(key=${key})}"><div class="field"><label for="search">Tìm theo tên, mã hoặc liên hệ</label><input id="search" name="q" type="search" th:value="${query}" placeholder="Nhập từ khóa"></div><button class="btn btn-outline" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Tìm kiếm</button><strong class="filter-count" th:text="'Tổng số: ' + ${count}"></strong></form>
+  <nav class="stitch-pagination" th:fragment="pagination(key, query, page, pages)" aria-label="Phân trang">
+    <a class="btn btn-outline" th:if="${page > 1}" th:href="@{/{key}(key=${key},q=${query},page=${page - 1})}">Trang trước</a>
     <span th:text="'Trang ' + ${page} + '/' + ${pages}">Trang</span>
-    <a class="btn btn-outline" th:if="${page < pages}" th:href="@{${basePath}(q=${query},page=${page + 1})}">Trang sau</a>
+    <a class="btn btn-outline" th:if="${page < pages}" th:href="@{/{key}(key=${key},q=${query},page=${page + 1})}">Trang sau</a>
   </nav>
 </body>
 </html>
