@@ -8,7 +8,7 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Đăng ký tài khoản | `node_2162723033723997034` | M03 | `GET/POST /register`, `auth/register` | Invitation token activation, password setup; Chrome preview at 1280/390 px |
 | Tổng quan nhà hàng | `node_12346521482900019706` | M11 | `/dashboard`, `dashboard/index` | Oracle-backed |
 | Trang chủ công khai | `node_6904788157340709754` | P2 | None | Deferred public site |
-| Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index`; `/tables/new`, `tables/form` | Oracle-backed create/edit/disable with active-session guard |
+| Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index`; `/tables/new`, `tables/form` | Oracle-backed create/edit/disable; area filter; ROUND/RECTANGULAR illustrations with capacity-based seats |
 | Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `reservations/index` and `reservations/form`; `/sessions/new?reservationId={id}` | Date/status filters, CRUD/confirm/cancel and check-in implemented |
 | Phiên phục vụ | `node_15091178873248009190` | M08 | `/sessions`, `sessions/index`; `/sessions/new`, `sessions/form`; `/sessions/{id}`, `sessions/detail` | Walk-in/check-in, live cards, detail and paid-bill close implemented; Chrome preview at 1280/768/390 reviewed, live-user QA pending |
 | Gọi món POS | `node_6727670785031772892` | M09 | `/sessions/{id}/orders`, `orders/pos`; `/orders` list | Session POS and order writes implemented; Chrome preview at 1280 px reviewed, live-user QA pending |
@@ -23,8 +23,10 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | 404 | `node_4902366562762728670` | M00 | `error/404` | Existing |
 | 500 | `node_12596020417047108492` | M00 | `error/500` | Existing |
 | Trang chủ mobile | `node_6203576949494714592` | P2 | None | Responsive public variant, deferred |
-| Sơ đồ bàn ăn mobile | `node_2878489613187758013` | M04 | `/tables`, `tables/index` | Responsive card variant; browser comparison pending |
+| Sơ đồ bàn ăn mobile | `node_2878489613187758013` | M04 | `/tables`, `tables/index` | Responsive cards with horizontally scrollable area chips and accurate seat count |
 | Gọi món POS mobile | `node_5564532301752116529` | M09 | `/sessions/{id}/orders`, `orders/pos` | Responsive variant reviewed at 390 px in Chrome preview, live-user QA pending |
 | Hóa đơn và thanh toán mobile | `node_6246903110086790203` | M10 | `/bills/{id}`, `bills/detail` | Responsive variant reviewed at 390 px in Chrome preview, live-user QA pending |
 
 Stitch also contains an `Ambergris — Design System` canvas asset, not counted among the 22 screens. Its manifest names Badge, Button, Card, Input Field and Table. Other reusable UI patterns in the HTML include shell, page header, filters, pagination, confirmation, empty/error states, KPI and chart cards. No Profile or Settings screen appears in the Stitch project.
+
+M12 update (06/12/2026): `list_screens` still returns HTML for all 22 screens and no individual screenshot resource. The authenticated Chrome flow saved 66 captures at 1280/768/390 px under `target/visual-qa/m12-browser/`; see `M12_NGHIEM_THU_BAN_GIAO.md` for the verification scope and remaining manual checks.

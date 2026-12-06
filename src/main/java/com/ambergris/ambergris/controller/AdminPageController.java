@@ -46,14 +46,23 @@ public class AdminPageController {
     @GetMapping({"/categories", "/tables", "/customers", "/orders"})
     public String module(HttpServletRequest request, Model model, Authentication authentication,
                          @RequestParam(defaultValue = "") String q,
+                         @RequestParam(defaultValue = "") String area,
                          @RequestParam(defaultValue = "1") int page) {
         String key = request.getRequestURI().substring(request.getContextPath().length() + 1);
         var definition = modules.module(key);
         model.addAttribute("title", definition.title());
         model.addAttribute("module", definition);
-        var snapshot = modules.snapshot(definition, q, page);
+        String selectedArea = "tables".equals(key) ? area.trim() : "";
+        if (selectedArea.length() > 50) selectedArea = selectedArea.substring(0, 50);
+        var snapshot = "tables".equals(key) && !selectedArea.isEmpty()
+                ? modules.snapshot(definition, q, page, selectedArea)
+                : modules.snapshot(definition, q, page);
         model.addAttribute("snapshot", snapshot);
-        if ("tables".equals(key) && snapshot.error() == null) model.addAttribute("tableStates", tableStatus.current());
+        if ("tables".equals(key)) {
+            model.addAttribute("selectedArea", selectedArea);
+            model.addAttribute("tableAreas", modules.tableAreas());
+            if (snapshot.error() == null) model.addAttribute("tableStates", tableStatus.current());
+        }
         model.addAttribute("editable", java.util.Set.of("categories", "customers").contains(key)
                 && GlobalViewModel.canManage(authentication));
         model.addAttribute("canManageTables", "tables".equals(key) && GlobalViewModel.canManage(authentication));

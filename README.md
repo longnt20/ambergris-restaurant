@@ -6,8 +6,9 @@
 
 1. Khởi động Oracle với schema NHHS_USER.
 2. Cấu hình URL và username trong src/main/resources/application.properties. Thuộc tính password dùng biến môi trường DB_PASSWORD; không đưa mật khẩu vào tài liệu hoặc commit công khai.
-3. Trên Windows, chạy .\run-local.ps1. Script lấy DB_PASSWORD đã lưu ở phạm vi User, nạp vào tiến trình hiện tại rồi khởi động Spring Boot. Nếu chạy Maven trong terminal đã mở trước khi đặt biến, cần nạp biến này vào phiên terminal hoặc mở terminal mới.
-4. Mở http://localhost:8080/login và dùng tài khoản APP_USERS có mật khẩu BCrypt, nhân viên liên kết đang hoạt động và vai trò hợp lệ.
+3. Với schema tạo trước ngày 06/12/2026, chạy `.\scripts\apply-table-shape.ps1` một lần để thêm `RESTAURANT_TABLES.TABLE_SHAPE`. Script dùng `DB_PASSWORD`, chỉ thêm cột/constraint khi còn thiếu và kiểm tra kết quả. Nếu URL hoặc username khác mặc định, đặt thêm `DB_URL` và `DB_USER` trong môi trường.
+4. Trên Windows, chạy .\run-local.ps1. Script lấy DB_PASSWORD đã lưu ở phạm vi User, nạp vào tiến trình hiện tại rồi khởi động Spring Boot. Nếu chạy Maven trong terminal đã mở trước khi đặt biến, cần nạp biến này vào phiên terminal hoặc mở terminal mới.
+5. Mở http://localhost:8080/login và dùng tài khoản APP_USERS có mật khẩu BCrypt, nhân viên liên kết đang hoạt động và vai trò hợp lệ.
 
 Để liên kết mời/kích hoạt tài khoản còn hiệu lực sau khi khởi động lại ứng dụng, đặt `AMBERGRIS_INVITE_SECRET` trong biến môi trường thành chuỗi bí mật ổn định tối thiểu 32 byte. Không lưu giá trị này vào repository. Nếu không đặt, ứng dụng tự tạo khóa ngẫu nhiên khi khởi động; liên kết đã cấp sẽ hết hiệu lực sau lần khởi động lại.
 
@@ -24,7 +25,7 @@ Lệnh này chỉ cập nhật tài khoản được chọn khi người quản 
 - Dashboard và các trang phân hệ đọc dữ liệu Oracle, tìm kiếm, phân trang. ADMIN và MANAGER xem lương nhân viên cùng báo cáo doanh thu; chỉ ADMIN xem tài khoản, vai trò và liên kết mời. CASHIER xem hóa đơn nhưng không xem doanh thu trên dashboard/báo cáo.
 - Danh mục món, món ăn và khách hàng: thêm, sửa, kích hoạt, ngừng hoạt động với xác thực dữ liệu và ràng buộc quyền tại backend.
 - Đặt bàn: thêm, sửa, xác nhận, hủy; chọn nhiều bàn, kiểm tra sức chứa, bàn đang phục vụ và khoảng thời gian trùng trong transaction. Chỉ đặt bàn đang chờ hoặc đã xác nhận mới có thể sửa.
-- Sơ đồ bàn phân biệt bàn trống, đang phục vụ, có đặt chỗ hiện tại và bàn ngừng sử dụng theo dữ liệu Oracle. Có thể mở biểu mẫu đặt bàn từ thẻ bàn.
+- Sơ đồ bàn phân biệt bàn trống, đang phục vụ, có đặt chỗ hiện tại và bàn ngừng sử dụng theo dữ liệu Oracle. Bàn tròn và bàn chữ nhật được vẽ theo `TABLE_SHAPE`, với đúng số ghế theo sức chứa; form thêm/sửa bàn cho chọn kiểu dáng. Lọc khu vực từ dữ liệu Oracle bằng select trên desktop và lựa chọn nhanh trên mobile, kết hợp tìm số bàn và phân trang. Có thể mở biểu mẫu đặt bàn từ thẻ bàn.
 - Phiên phục vụ: nhận khách vãng lai hoặc từ đặt bàn đã xác nhận, khóa bàn để tránh chiếm trùng, xem chi tiết và đóng phiên sau khi hóa đơn đã thanh toán đủ.
 - Gọi món POS theo phiên: lọc thực đơn còn bán, nhập số lượng theo suất hoặc kg, ghi chú và gửi nhiều đợt. Server lấy giá/tên/đơn vị trực tiếp từ Oracle, lưu snapshot trong transaction, kiểm soát trạng thái món và hủy lượt chưa chế biến.
 - Hóa đơn: lập một hóa đơn cho phiên sau khi các món chưa hủy đã phục vụ, nhập số tiền giảm giá/thuế/phí, xem chi tiết và in. Thu ngân có thể ghi nhiều khoản tiền mặt hoặc chuyển khoản; khi thu đủ, backend đóng phiên và giải phóng bàn trong cùng transaction. Không tự áp dụng tỷ lệ thuế/giảm giá từ mẫu thiết kế Stitch.
@@ -32,18 +33,18 @@ Lệnh này chỉ cập nhật tài khoản được chọn khi người quản 
 - Báo cáo theo khoảng ngày: doanh thu từ các khoản thanh toán SUCCESS, số hóa đơn duy nhất, số giao dịch, trung bình đã thu trên mỗi hóa đơn, món gọi theo giá trị trước giảm giá, biểu đồ theo ngày/phương thức và thống kê sử dụng bàn theo khu vực. Truy vấn doanh thu đã đối chiếu với SQL trực tiếp trên Oracle. Chart.js và Bootstrap 5 được lưu cục bộ cùng giấy phép.
 - Giao diện responsive có sidebar, header, biểu mẫu, thông báo, trạng thái rỗng và trang lỗi. Bootstrap Icons được lưu cục bộ cùng giấy phép. Hình trang đăng nhập là minh họa được tạo riêng cho dự án.
 
-## Chưa hoàn thiện
+## Nghiệm thu M00 + M12
 
-Luồng phiên → POS → hóa đơn → thanh toán và P1 cần được nghiệm thu trực tiếp bằng tài khoản demo trên ứng dụng chạy thật. Việc gửi liên kết mời hiện do ADMIN sao chép và chuyển qua kênh nội bộ; chưa có cổng email. Các ảnh xem trước Thymeleaf trong Chrome nằm ở `target/visual-qa/` (thư mục này không commit).
+Chrome đã chạy trọn luồng đăng nhập → đặt bàn → nhận khách → phiên → gọi món kg/suất → hóa đơn → thanh toán → bàn trống trên Spring Boot mới khởi động và Oracle thật. Ảnh 1280/768/390 px ở `target/visual-qa/m12-browser/`; SQL/CRUD tại `target/acceptance/`. Đọc [M12_NGHIEM_THU_BAN_GIAO.md](M12_NGHIEM_THU_BAN_GIAO.md) để xem kết quả, giới hạn kiểm tra và vị trí backup; [M12_KICH_BAN_DEMO.md](M12_KICH_BAN_DEMO.md) để trình bày. Các file trong `target/` không commit.
 
-Kết nối JDBC đến Oracle hoạt động khi tiến trình Java nhận DB_PASSWORD từ biến môi trường User. Các service đọc dữ liệu, CRUD danh mục/món/khách hàng và đặt bàn đã được kiểm tra trên database thật bằng transaction rollback. Nếu vẫn gặp ORA-01017 trong IDE hoặc terminal cũ, hãy khởi động lại tiến trình sau khi nạp biến môi trường.
-
-Backend chỉ chấp nhận BCrypt. Hãy dùng reset-account-password.ps1 cho tài khoản demo chưa đạt, chạy lại audit trong ORACLE_SCHEMA_AUDIT.md và thử đăng nhập thật; không gửi mật khẩu qua chat hoặc lưu dạng rõ trong repository. Dự án không sửa schema Oracle.
+Kết nối JDBC cần `DB_PASSWORD` trong process. Nếu gặp ORA-01017 ở IDE hoặc terminal cũ, nạp biến môi trường và khởi động lại. Backend chỉ chấp nhận BCrypt; audit ngày 06/12/2026 cho thấy `manager01` chưa đạt, `waiter02` cũng cần reset nếu dùng. Hãy chạy `reset-account-password.ps1` tương tác rồi thử đăng nhập thực tế; không ghi mật khẩu vào chat/repository. Thay đổi schema cho kiểu dáng bàn nằm trong `database/2026-12-06-table-shape.sql`; các bản sao schema cũ cần áp dụng migration trước khi chạy mã mới. Việc gửi liên kết mời hiện do ADMIN sao chép qua kênh nội bộ; chưa có cổng email.
 
 ## Kiểm tra
 
 Chạy .\mvnw.cmd test cho bộ kiểm tra không phụ thuộc Oracle. Bộ kiểm tra gồm render trang, phân quyền, CSRF và cấu hình xác thực.
 
 Để chạy tích hợp Oracle trong terminal hiện tại, trước hết nạp biến User bằng $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User'), sau đó chạy .\mvnw.cmd '-Dtest=OracleIntegrationTests,SessionConcurrencyOracleTests,OrderOracleIntegrationTests,BillOracleIntegrationTests,P1OracleIntegrationTests,P1OraclePageTests' '-Dambergris.oracle.it=true' test. Các bài kiểm tra ghi trong `OracleIntegrationTests` và `P1OracleIntegrationTests` chạy trong transaction và được rollback; `P1OraclePageTests` render các trang P1 bằng dữ liệu thật. Bài kiểm tra đồng thời, POS và thanh toán tạo dữ liệu tạm rồi xóa đúng các bản ghi đó. Oracle vẫn có thể tăng bộ đếm identity. Bài kiểm tra đăng nhập dùng hash BCrypt tạm và được rollback.
+
+Riêng nghiệm thu M12, chạy `M12WebFlowOracleTests,M12OracleEvidenceTests` với `-Dambergris.oracle.it=true`; chạy `M12BrowserOracleTests` với `-Dambergris.browser.it=true` khi có Chrome và Node.js. Browser test tạo tài khoản ADMIN và dữ liệu riêng rồi dọn chúng sau khi kiểm tra. Dùng `OracleDemoAuditTest` với `-Dambergris.oracle.audit=true` để xem tình trạng tài khoản trong `target/oracle-demo-audit.md`. Lệnh đầy đủ ở tài liệu nghiệm thu M12.
 
 Chi tiết phân hệ và các yêu cầu còn lại nằm trong AMBERGRIS_MODULES.md và TASTE_SKILL.md.

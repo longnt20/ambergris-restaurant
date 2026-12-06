@@ -202,9 +202,11 @@ class OracleIntegrationTests {
         tables.create(form);
         long id = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, number);
         assertEquals(4, tables.find(id).getCapacity());
+        assertEquals("ROUND", tables.find(id).getTableShape());
         assertThrows(TableService.TableConflictException.class, () -> tables.create(form));
-        form.setCapacity(6); tables.update(id, form);
+        form.setCapacity(6); form.setTableShape("RECTANGULAR"); tables.update(id, form);
         assertEquals(6, tables.find(id).getCapacity());
+        assertEquals("RECTANGULAR", tables.find(id).getTableShape());
         tables.setStatus(id, "DISABLED");
         assertEquals("DISABLED", jdbc.queryForObject("SELECT OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, id));
         tables.setStatus(id, "ACTIVE");

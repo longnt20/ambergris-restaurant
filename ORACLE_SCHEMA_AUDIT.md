@@ -2,6 +2,8 @@
 
 **Kiểm tra trực tiếp:** 06/12/2026, schema `NHHS_USER`, service `FREEPDB1`. Bài audit chỉ đọc là `OracleDemoAuditTest`; báo cáo đầy đủ cho từng cột và constraint được tạo tại `target/oracle-demo-audit.md` (thư mục bị Git bỏ qua). Không có thay đổi schema hoặc dữ liệu trong bước audit.
 
+**Bổ sung sau audit:** Ngày 06/12/2026 đã áp dụng `database/2026-12-06-table-shape.sql` vào schema `NHHS_USER`. `RESTAURANT_TABLES.TABLE_SHAPE` là `VARCHAR2(20) NOT NULL DEFAULT 'ROUND'`; `CK_RESTAURANT_TABLE_SHAPE` chỉ chấp nhận `ROUND` và `RECTANGULAR`. Mười bàn hiện có nhận giá trị `ROUND`, không đổi sức chứa, khu vực hoặc trạng thái. Dùng `scripts/apply-table-shape.ps1` để áp dụng idempotent cho một schema khác.
+
 | Bảng | Khóa / identity | Cột bắt buộc không có default | Cột tùy chọn | CHECK và UNIQUE chính | FK |
 |---|---|---|---|---|---|
 | `SERVICE_SESSIONS` | `SESSION_ID` identity, PK | `EMPLOYEE_ID`, `NUMBER_OF_PEOPLE` | `RESERVATION_ID`, `END_TIME` | Người > 0; trạng thái `ACTIVE/CLOSED/CANCELLED`; kết thúc ≥ bắt đầu; `RESERVATION_ID` unique | `EMPLOYEES`, `RESERVATIONS` |

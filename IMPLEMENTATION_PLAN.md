@@ -20,6 +20,8 @@ The Stitch manifest specifies slate `#1C242B`, white `#FFFFFF`, coral `#FF8A72`,
 5. Secondary modules: table/employee/account write flows are implemented; P1 adds invitation activation and report charts. Public home remains a P2 item after the main demo flow is stable.
 6. Verification: compile and run tests per phase; check each route and responsive widths 1280, 768 and 390 in a browser when an authenticated Oracle-backed app is available. Compare with Stitch HTML and images. Record unverified screens.
 
+**M12 update (06/12/2026):** Chrome completed the live Oracle flow and saved 66 screenshots at the three target widths. Direct SQL, Dashboard and Report totals matched for a paid transaction. Data Pump export and SQLFILE metadata read passed. Final demo account checks, printer test, human rehearsal and an isolated restore drill remain in `CONG_VIEC_CAN_LAM.md`; detailed evidence is in `M12_NGHIEM_THU_BAN_GIAO.md`.
+
 ## Integration rules
 
 - Use MVC routes for forms and server-rendered data. `/api/test-db` is the only current JSON endpoint; do not invent REST integrations.

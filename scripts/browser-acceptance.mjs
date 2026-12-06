@@ -1,0 +1,187 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const base = process.env.AMBERGRIS_BROWSER_BASE;
+const username = process.env.AMBERGRIS_BROWSER_USER;
+const password = process.env.AMBERGRIS_BROWSER_PASSWORD;
+const customer = process.env.AMBERGRIS_BROWSER_CUSTOMER;
+const tableId = process.env.AMBERGRIS_BROWSER_TABLE_ID;
+const kgId = process.env.AMBERGRIS_BROWSER_KG_ID;
+const plateId = process.env.AMBERGRIS_BROWSER_PLATE_ID;
+const arrival = process.env.AMBERGRIS_BROWSER_ARRIVAL;
+const end = process.env.AMBERGRIS_BROWSER_END;
+const chromePath = process.env.AMBERGRIS_CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+if ([base, username, password, customer, tableId, kgId, plateId, arrival, end].some(value => !value))
+  throw new Error('Browser acceptance environment is incomplete');
+
+const outputDir = path.resolve('target/visual-qa/m12-browser');
+const profile = path.join(outputDir, `chrome-profile-${process.pid}`);
+await fs.mkdir(outputDir, { recursive: true });
+const chrome = spawn(chromePath, ['--headless=new', '--no-first-run', '--remote-debugging-port=0',
+  `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+let socket;
+try {
+  let port;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try { port = Number((await fs.readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]); break; }
+    catch { await new Promise(resolve => setTimeout(resolve, 100)); }
+  }
+  if (!port) throw new Error('Chrome DevTools port unavailable');
+  const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  socket = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let sequence = 0;
+  const pending = new Map();
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    if (!message.id || !pending.has(message.id)) return;
+    const { resolve, reject } = pending.get(message.id);
+    pending.delete(message.id);
+    message.error ? reject(new Error(message.error.message)) : resolve(message.result);
+  };
+  function send(method, params = {}) {
+    const id = ++sequence;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  }
+  async function until(expression, timeout = 30000) {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      try { const value = await evaluate(expression); if (value) return value; } catch { /* navigation */ }
+      await new Promise(resolve => setTimeout(resolve, 120));
+    }
+    throw new Error(`Timed out waiting for ${expression}`);
+  }
+  async function navigate(route) {
+    const target = new URL(route, base);
+    await send('Page.navigate', { url: target.href });
+    await until(`location.pathname + location.search === ${JSON.stringify(target.pathname + target.search)} && document.readyState === "complete" && !!document.body`);
+  }
+  async function shot(name, width = 1280, height = 900) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+    await evaluate('document.fonts.ready.then(() => true)');
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    await fs.writeFile(path.join(outputDir, `${name}-${width}.png`), Buffer.from(result.data, 'base64'));
+  }
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await navigate('/login');
+  await shot('login');
+  await shot('login', 768);
+  await shot('login', 390, 844);
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  if (!await evaluate('document.activeElement !== document.body && document.activeElement !== document.documentElement'))
+    throw new Error('Keyboard Tab did not reach an interactive control');
+  await evaluate(`(() => { const f=document.querySelector('form[action="/login"]'); f.querySelector('[name="username"]').value=${JSON.stringify(username)}; f.querySelector('[name="password"]').value=${JSON.stringify(password)}; f.requestSubmit(); return true; })()`);
+  await until('location.pathname === "/dashboard"');
+  await shot('dashboard');
+  await navigate('/reservations/new');
+  await shot('reservation-form');
+  await shot('reservation-form', 768);
+  await shot('reservation-form', 390, 844);
+  if (await evaluate('document.querySelector("main form[method=post]")?.checkValidity()'))
+    throw new Error('An empty reservation form passed client validation');
+  await evaluate(`(() => { const f=document.querySelector('main form[method="post"]');
+    f.querySelector('[name="customerId"]').value=${JSON.stringify(customer)};
+    f.querySelector('[name="arrivalTime"]').value=${JSON.stringify(arrival)};
+    f.querySelector('[name="expectedEndTime"]').value=${JSON.stringify(end)};
+    f.querySelector('[name="numberOfPeople"]').value='2';
+    const table=f.querySelector('input[name="tableIds"][value=${JSON.stringify(tableId)}]');
+    if (!table) throw new Error('Demo table is absent from reservation form'); table.checked=true;
+    f.requestSubmit(); return true; })()`);
+  await until('location.pathname === "/reservations"');
+  const reservationId = await until(`(() => { const row=[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes(${JSON.stringify('IT M12 ' + username.slice(4))})); return row?.querySelector('form[action$="/confirm"]')?.action.match(/\\/reservations\\/(\\d+)\\/confirm$/)?.[1]; })()`);
+  await evaluate(`(() => { const f=document.querySelector('form[action="/reservations/${reservationId}/confirm"]'); f.requestSubmit(); return true; })()`);
+  await until('location.pathname === "/reservations"');
+  await navigate(`/sessions/new?reservationId=${reservationId}`);
+  await shot('session-form');
+  await shot('session-form', 768);
+  await shot('session-form', 390, 844);
+  await evaluate(`(() => { const f=document.querySelector('main form[method="post"]'); if(!f) throw new Error('Session form unavailable'); f.requestSubmit(); return true; })()`);
+  const sessionId = await until('location.pathname.match(/^\\/sessions\\/(\\d+)$/)?.[1]');
+  await shot('session-detail');
+  await shot('session-detail', 768);
+  await shot('session-detail', 390, 844);
+  await navigate(`/sessions/${sessionId}/orders`);
+  await shot('pos-empty');
+  await shot('pos-empty', 768);
+  await shot('pos-empty', 390, 844);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await evaluate(`(() => { const kg=document.querySelector('.pos-add[data-item-id=${JSON.stringify(kgId)}]'); const plate=document.querySelector('.pos-add[data-item-id=${JSON.stringify(plateId)}]'); if(!kg||!plate) throw new Error('Demo menu items unavailable'); kg.click(); plate.click(); const kgQty=document.querySelector('[name="items[0].quantity"]'); kgQty.value='1.800'; kgQty.dispatchEvent(new Event('input',{bubbles:true})); const plateQty=document.querySelector('[name="items[1].quantity"]'); plateQty.value='2'; plateQty.dispatchEvent(new Event('input',{bubbles:true})); return document.querySelectorAll('.pos-cart-line').length; })()`);
+  await shot('pos-cart');
+  await shot('pos-cart', 768);
+  await shot('pos-cart', 390, 844);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await evaluate('(() => { document.querySelector("#pos-order-form").requestSubmit(); return true; })()');
+  await until('location.pathname.endsWith("/orders") && !!document.querySelector(".pos-round")');
+  await shot('pos-submitted', 390, 844);
+  for (const target of ['PREPARING', 'READY', 'SERVED']) {
+    for (let index = 0; index < 2; index++) {
+      await evaluate(`(() => { const f=[...document.querySelectorAll('.pos-item-status form')].find(form => form.querySelector('input[name="target"]')?.value===${JSON.stringify(target)}); if(!f) throw new Error('Missing item transition ${target}: '+[...document.querySelectorAll('.pos-item-status')].map(node=>node.textContent.trim()).join(' | ')); f.requestSubmit(); return true; })()`);
+      await until(`location.pathname.endsWith('/orders') && document.readyState === 'complete' && document.querySelectorAll('.pos-item-status').length === 2 && document.querySelectorAll('.pos-item-status form input[name="target"][value="${target}"]').length === ${1 - index}`);
+    }
+  }
+  await shot('pos-served');
+  await navigate(`/sessions/${sessionId}/bill/new`);
+  await shot('bill-new');
+  await shot('bill-new', 768);
+  await shot('bill-new', 390, 844);
+  await evaluate(`(() => { const f=document.querySelector('main form[method="post"]'); for(const name of ['discountAmount','taxAmount','serviceChargeAmount']) f.querySelector('[name="'+name+'"]').value='0'; f.requestSubmit(); return true; })()`);
+  const billId = await until('location.pathname.match(/^\\/bills\\/(\\d+)$/)?.[1]');
+  await shot('bill-detail');
+  await shot('bill-detail', 768);
+  await shot('bill-detail', 390, 844);
+  await evaluate(`(() => { const f=document.querySelector('#bill-payment-form'); if(!f) throw new Error('Payment form unavailable'); const cash=f.querySelector('[name="paymentMethod"][value="CASH"]'); cash.checked=true; cash.dispatchEvent(new Event('change',{bubbles:true})); if(!f.checkValidity()) throw new Error('Payment form invalid: '+f.querySelector(':invalid')?.name); f.requestSubmit(); return true; })()`);
+  await until('location.pathname.startsWith("/bills/") && document.body.textContent.includes("Hóa đơn đã thanh toán đủ")');
+  await shot('bill-paid');
+  await navigate(`/bills/${billId}/print`);
+  await shot('bill-print');
+  await navigate('/tables');
+  await shot('tables');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await navigate(`/bills/${billId}`);
+  await shot('bill-paid', 390, 844);
+  await navigate('/reservations');
+  await shot('reservations', 390, 844);
+  const pages = [
+    ['dashboard', '/dashboard'], ['tables', '/tables'], ['reservations', '/reservations'],
+    ['sessions', '/sessions'], ['orders', '/orders'], ['bills', '/bills'],
+    ['categories', '/categories'], ['menu', '/menu-items'], ['customers', '/customers'],
+    ['employees', '/employees'], ['users', '/users'], ['reports', '/reports'],
+  ];
+  for (const [name, route] of pages) {
+    await navigate(route);
+    if (await evaluate('!!document.querySelector("input[name=password]")'))
+      throw new Error(`Authentication was lost on ${route}`);
+    for (const width of [1280, 768, 390]) {
+      await shot(name, width, width === 390 ? 844 : 900);
+      const overflow = await evaluate('document.documentElement.scrollWidth - window.innerWidth');
+      if (overflow > 2) throw new Error(`${route} overflows the ${width}px viewport by ${overflow}px`);
+    }
+  }
+  await navigate('/tables?area=IT');
+  const filteredTables = await evaluate('document.querySelectorAll(".table-map-card").length');
+  const seats = await evaluate('document.querySelectorAll(".table-map-card .table-map-seat").length');
+  if (filteredTables !== 1 || seats !== 4)
+    throw new Error(`Area filter returned ${filteredTables} tables and ${seats} seats; expected one four-seat table`);
+  await shot('tables-filtered', 1280);
+  await shot('tables-filtered', 390, 844);
+  await navigate('/tables?area=NO_SUCH_AREA');
+  if (!await evaluate('!!document.querySelector(".empty")'))
+    throw new Error('Unknown area did not show the empty state');
+  await navigate(`/bills/${billId}`);
+  await shot('bill-paid', 768);
+  process.stdout.write(JSON.stringify({ ok: true, reservationId, sessionId, billId, screenshots: outputDir }) + '\n');
+} finally {
+  socket?.close();
+  chrome.kill();
+}

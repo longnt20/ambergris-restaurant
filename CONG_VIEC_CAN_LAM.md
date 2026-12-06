@@ -67,18 +67,23 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
   - [x] M01: kiểm tra phản hồi tên danh mục trùng, trường bắt buộc và trường hợp danh mục còn món đang bán trên Oracle thật.
   - [x] M02: thay danh sách cột chung bằng dữ liệu JOIN danh mục phù hợp màn hình Stitch; thêm lọc danh mục/trạng thái. Kiểm tra xóa mềm món có lịch sử; chỉ xét xóa vật lý món thử nghiệm khi FK cho phép. Giao diện dùng xóa mềm; lịch sử `ORDER_ITEMS` được giữ nguyên.
-  - [x] M04: thêm/sửa/ngừng bàn, kiểm tra mã bàn trùng và không ngừng bàn đang có phiên theo quy tắc DB. Đồng thời chặn ngừng khi còn lịch đặt sắp tới.
+  - [x] M04: thêm/sửa/ngừng bàn, kiểm tra mã bàn trùng và không ngừng bàn đang có phiên theo quy tắc DB. Đồng thời chặn ngừng khi còn lịch đặt sắp tới. Sơ đồ bàn hiển thị đúng số ghế theo sức chứa, lọc khu vực và vẽ bàn tròn/chữ nhật theo `TABLE_SHAPE` trong Oracle.
   - [x] M05: xác nhận khách mới chọn được trong form đặt bàn; hiển thị điểm hiện có nếu schema hỗ trợ.
   - [x] M07: lọc lịch theo ngày/trạng thái và hiển thị xung đột rõ ràng trên form.
 
 ### 6. M00 + M12 — Nghiệm thu và bàn giao
 
-- [ ] So sánh từng trang có backend với HTML Stitch tương ứng; kiểm tra desktop 1280 px, tablet 768 px, mobile 390 px. Hiện chỉ login/register đã được so sánh trên desktop; ảnh 390 px từ Edge chưa xác minh đúng viewport.
-- [ ] Kiểm tra trạng thái loading, rỗng, lỗi, thông báo thành công/thất bại, form validation, bàn phím, focus và nút xác nhận; không hiện thao tác ghi khi chưa có backend.
+- [x] Chụp các trang quản trị có backend bằng Chrome ở 1280, 768 và 390 px; kiểm tra không tràn ngang ở các trang danh sách chính. Ảnh ở `target/visual-qa/m12-browser/`.
+- [ ] Đối chiếu thủ công từng ảnh với HTML Stitch tương ứng. Stitch MCP trả HTML cho 22 màn hình nhưng không trả screenshot riêng; chưa thể xác nhận sai lệch từng pixel. Trang chủ công khai thuộc P2.
+- [ ] Kiểm tra hết mọi trạng thái loading, rỗng, lỗi, thông báo thành công/thất bại, form validation, bàn phím, focus và nút xác nhận. Chrome flow đã kiểm tra form bắt buộc, Tab tới control, các thông báo thành công và thao tác ghi chính; các trạng thái lỗi/empty hiếm vẫn cần diễn tập riêng. Không hiện thao tác ghi khi chưa có backend.
 - [x] Chạy `mvnw.cmd test` sau từng giai đoạn; chạy bộ Oracle integration với cấu hình được README hướng dẫn. Các test Oracle có điều kiện được bỏ qua khi chạy test mặc định.
-- [ ] Chạy kịch bản end-to-end trong trình duyệt: đăng nhập → đặt/nhận khách → phiên → gọi món kg/suất → hóa đơn → thanh toán → bàn trống. Test service/MVC M08–M10 đã có.
-- [ ] Đối chiếu số liệu dashboard/báo cáo với SQL để tránh cộng trùng; chụp bằng chứng SELECT/INSERT/UPDATE/DELETE cho chương 6 Oracle.
-- [ ] Chuẩn bị dữ liệu và tài khoản demo, backup Oracle, thử khởi động từ đầu, hoàn thiện README/báo cáo/slide/video và luyện kịch bản bảo vệ.
+- [x] Chạy kịch bản end-to-end trong Chrome với Spring Boot và Oracle thật: đăng nhập → đặt/nhận khách → phiên → gọi món kg/suất → hóa đơn → thanh toán → bàn trống. `M12BrowserOracleTests` tạo và dọn dữ liệu tạm.
+- [x] Đối chiếu doanh thu dashboard/báo cáo với SQL trực tiếp, gồm giao dịch thử 6.090.000 đ; lưu bằng chứng SELECT/INSERT/UPDATE/DELETE ở `target/acceptance/`.
+- [x] Tạo Data Pump dump schema Oracle, chép ra `F:\laragon\backups\ambergris\2026-12-06`, so SHA-256 và đọc thử metadata bằng `impdp SQLFILE`. Chưa thử restore vào PDB riêng.
+- [x] Thử khởi động server mới và truy cập qua Chrome; cập nhật README, báo cáo nghiệm thu và kịch bản demo. PowerPoint 8 slide và video tóm tắt MP4 được lưu ở `F:\laragon\backups\ambergris\2026-12-06\handover`.
+- [ ] Hoàn tất tài khoản demo: `manager01` chưa có BCrypt hợp lệ; `waiter02` cũng cần reset nếu dùng. Người giữ mật khẩu chạy `reset-account-password.ps1` tương tác và thử đăng nhập các vai trò.
+- [ ] Quay video thao tác thật và diễn tập với người thuyết trình; kiểm tra in trên máy in sẽ dùng. Video slide tóm tắt, nếu tạo, không thay cho video thao tác.
+- [ ] Thử khôi phục dump trong Oracle/PDB cô lập để xác nhận khả năng phục hồi dữ liệu.
 
 ## P1 — Sau khi luồng P0 ổn định
 

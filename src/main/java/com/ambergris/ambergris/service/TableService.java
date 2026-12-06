@@ -20,29 +20,30 @@ public class TableService {
     public TableService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public TableForm find(long id) {
-        List<Map<String,Object>> rows = jdbc.queryForList("SELECT TABLE_NUMBER,CAPACITY,AREA FROM RESTAURANT_TABLES WHERE TABLE_ID=?", id);
+        List<Map<String,Object>> rows = jdbc.queryForList("SELECT TABLE_NUMBER,CAPACITY,AREA,TABLE_SHAPE FROM RESTAURANT_TABLES WHERE TABLE_ID=?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bàn.");
         Map<String,Object> row = rows.getFirst();
         TableForm form = new TableForm();
         form.setTableNumber(((Number) row.get("TABLE_NUMBER")).intValue());
         form.setCapacity(((Number) row.get("CAPACITY")).intValue());
         form.setArea((String) row.get("AREA"));
+        form.setTableShape((String) row.get("TABLE_SHAPE"));
         return form;
     }
 
     @Transactional
     public void create(TableForm form) {
         checkNumber(form.getTableNumber(), null);
-        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER,CAPACITY,AREA) VALUES (?,?,?)",
-                form.getTableNumber(), form.getCapacity(), form.getArea().trim());
+        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER,CAPACITY,AREA,TABLE_SHAPE) VALUES (?,?,?,?)",
+                form.getTableNumber(), form.getCapacity(), form.getArea().trim(), form.getTableShape());
     }
 
     @Transactional
     public void update(long id, TableForm form) {
         lock(id);
         checkNumber(form.getTableNumber(), id);
-        int changed = jdbc.update("UPDATE RESTAURANT_TABLES SET TABLE_NUMBER=?,CAPACITY=?,AREA=? WHERE TABLE_ID=?",
-                form.getTableNumber(), form.getCapacity(), form.getArea().trim(), id);
+        int changed = jdbc.update("UPDATE RESTAURANT_TABLES SET TABLE_NUMBER=?,CAPACITY=?,AREA=?,TABLE_SHAPE=? WHERE TABLE_ID=?",
+                form.getTableNumber(), form.getCapacity(), form.getArea().trim(), form.getTableShape(), id);
         if (changed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bàn.");
     }
 

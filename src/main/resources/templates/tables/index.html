@@ -7,24 +7,97 @@
   <aside th:replace="~{fragments/sidebar :: sidebar('tables')}"></aside>
   <div class="app-main">
     <header th:replace="~{fragments/header :: header(${title})}"></header>
-    <main class="page" id="main">
-      <div class="page-header"><div><h1>Sơ đồ bàn ăn</h1><p>Theo dõi sức chứa và tình trạng phục vụ theo khu vực.</p></div><div class="row-actions"><a class="btn btn-outline" th:if="${canReserve}" th:href="@{/reservations/new}">Đặt bàn</a><a class="btn btn-primary" th:if="${canManageTables}" th:href="@{/tables/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm bàn mới</a></div></div>
-      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div><div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <main class="page table-map-page" id="main">
+      <div class="page-header">
+        <div><h1>Sơ đồ bàn ăn</h1><p>Theo dõi sức chứa và tình trạng phục vụ theo khu vực.</p></div>
+        <div class="row-actions">
+          <a class="btn btn-outline" th:if="${canReserve}" th:href="@{/reservations/new}">Đặt bàn</a>
+          <a class="btn btn-primary" th:if="${canManageTables}" th:href="@{/tables/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm bàn mới</a>
+        </div>
+      </div>
+      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
+      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
       <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
       <div th:if="${snapshot.error == null}">
-        <form class="toolbar" method="get" th:action="@{/tables}"><div class="field"><label for="table-search">Tìm bàn hoặc khu vực</label><input id="table-search" name="q" type="search" th:value="${snapshot.query}" placeholder="Tên hoặc mã bàn"></div><button class="btn btn-outline" type="submit">Tìm kiếm</button><span class="badge" th:text="'Tổng số bàn: ' + ${snapshot.count}">Tổng số</span></form>
-        <div class="grid table-card-grid" th:if="${!snapshot.rows.isEmpty()}">
-          <article class="card card-body table-card" th:each="row : ${snapshot.rows}">
-            <div class="table-card-top"><strong class="table-shape" th:text="${row.get('TABLE_NUMBER')}"></strong><span class="badge" th:attr="data-tone=${row.get('TABLE_ID') == null ? 'neutral' : tableStates.get(row.get('TABLE_ID'))?.tone}" th:text="${row.get('TABLE_ID') == null or tableStates.get(row.get('TABLE_ID')) == null ? 'Chưa xác định' : tableStates.get(row.get('TABLE_ID')).label}">Trạng thái</span></div>
-            <h3 class="visually-hidden" th:text="${row['TABLE_NUMBER'] ?: row['TABLE_NAME'] ?: row['TABLE_CODE'] ?: row['TABLE_ID'] ?: 'Bàn'}">Bàn</h3>
-            <p th:text="'Khu vực: ' + ${row['AREA_NAME'] ?: row['AREA'] ?: '—'}">Khu vực</p>
-            <p th:text="'Sức chứa: ' + ${row['CAPACITY'] ?: row['SEAT_CAPACITY'] ?: '—'}">Sức chứa</p>
-            <div class="table-card-actions"><a class="btn btn-outline" th:if="${canReserve and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}" th:href="@{/reservations/new(tableId=${row.get('TABLE_ID')})}">Đặt bàn này</a><a class="btn btn-outline" th:if="${canManageTables}" th:href="@{/tables/{id}/edit(id=${row.get('TABLE_ID')})}">Sửa</a></div>
-            <div class="table-card-actions" th:if="${canManageTables}"><form th:if="${row.get('OPERATIONAL_STATUS') == 'ACTIVE'}" th:action="@{/tables/{id}/deactivate(id=${row.get('TABLE_ID')})}" method="post" data-confirm="Ngừng sử dụng bàn này?"><button class="btn btn-outline" type="submit">Ngừng bàn</button></form><form th:if="${row.get('OPERATIONAL_STATUS') == 'DISABLED'}" th:action="@{/tables/{id}/activate(id=${row.get('TABLE_ID')})}" method="post"><button class="btn btn-outline" type="submit">Kích hoạt</button></form></div>
+        <form class="table-map-filters card" method="get" th:action="@{/tables}">
+          <div class="field">
+            <label for="table-search">Tìm bàn</label>
+            <input id="table-search" name="q" type="search" th:value="${snapshot.query}" placeholder="Số bàn hoặc tên khu vực">
+          </div>
+          <div class="field table-map-area-field">
+            <label for="table-area">Khu vực</label>
+            <select id="table-area" name="area">
+              <option value="">Tất cả khu vực</option>
+              <option th:each="option : ${tableAreas}" th:value="${option}" th:text="${option}" th:selected="${option == selectedArea}">Khu vực</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i>Lọc bàn</button>
+          <a class="table-map-clear" th:if="${!snapshot.query.isBlank() or !selectedArea.isBlank()}" th:href="@{/tables}">Xóa lọc</a>
+          <span class="table-map-count" th:text="${snapshot.count} + ' bàn phù hợp'">0 bàn phù hợp</span>
+        </form>
+        <nav class="table-area-chips" aria-label="Lọc nhanh theo khu vực">
+          <a th:href="@{/tables(q=${snapshot.query})}" th:classappend="${selectedArea.isBlank()} ? ' is-active'">Tất cả</a>
+          <a th:each="option : ${tableAreas}" th:href="@{/tables(q=${snapshot.query},area=${option})}"
+             th:classappend="${option == selectedArea} ? ' is-active'" th:text="${option}">Khu vực</a>
+        </nav>
+        <div class="grid table-map-grid" th:if="${!snapshot.rows.isEmpty()}">
+          <article class="card table-map-card" th:each="row : ${snapshot.rows}"
+                   th:with="state=${row.get('TABLE_ID') != null ? tableStates.get(row.get('TABLE_ID')) : null},capacity=${T(java.lang.Integer).parseInt(row.get('CAPACITY'))},shape=${row.get('TABLE_SHAPE') ?: 'ROUND'}"
+                   th:attr="data-tone=${state != null ? state.tone : 'neutral'}">
+            <div class="table-map-card-head">
+              <div>
+                <span class="table-map-area" th:text="${row.get('AREA') ?: 'Chưa phân khu'}">Khu vực</span>
+                <h2>Bàn <span th:text="${row.get('TABLE_NUMBER')}">01</span></h2>
+              </div>
+              <span class="badge" th:attr="data-tone=${state != null ? state.tone : 'neutral'}"
+                    th:text="${state != null ? state.label : 'Chưa xác định'}">Còn trống</span>
+            </div>
+            <div class="table-map-visual" role="img" th:attr="data-shape=${shape},aria-label=|Sơ đồ bàn ${row.get('TABLE_NUMBER')} với ${capacity} chỗ ngồi|">
+              <div class="table-map-seat-ring" th:if="${shape == 'ROUND'}" aria-hidden="true">
+                <span class="table-map-seat" th:each="seat : ${#numbers.sequence(0, capacity - 1)}"
+                      th:style="|--seat-angle:${360.0 * seat / capacity}deg|"></span>
+              </div>
+              <div class="table-map-seat-row table-map-seat-row--top" th:if="${shape == 'RECTANGULAR'}" aria-hidden="true">
+                <span class="table-map-rect-seat" th:each="seat : ${#numbers.sequence(1, capacity)}"
+                      th:if="${seat <= (capacity + 1) / 2}"></span>
+              </div>
+              <div class="table-map-seat-row table-map-seat-row--bottom" th:if="${shape == 'RECTANGULAR'}" aria-hidden="true">
+                <span class="table-map-rect-seat" th:each="seat : ${#numbers.sequence(1, capacity)}"
+                      th:if="${seat > (capacity + 1) / 2}"></span>
+              </div>
+              <div class="table-map-top" aria-hidden="true">
+                <span>BÀN</span><strong th:text="${row.get('TABLE_NUMBER')}">01</strong>
+              </div>
+            </div>
+            <p class="table-map-capacity"><i class="bi bi-people" aria-hidden="true"></i><span th:text="|${shape == 'RECTANGULAR' ? 'Bàn chữ nhật' : 'Bàn tròn'} · ${capacity} chỗ ngồi|">Bàn tròn · 4 chỗ ngồi</span></p>
+            <div class="table-map-actions">
+              <a class="btn btn-primary" th:if="${canReserve and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"
+                 th:href="@{/reservations/new(tableId=${row.get('TABLE_ID')})}">Đặt bàn này</a>
+              <a class="btn btn-outline" th:if="${canManageTables}"
+                 th:href="@{/tables/{id}/edit(id=${row.get('TABLE_ID')})}">Sửa</a>
+              <form th:if="${canManageTables and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"
+                    th:action="@{/tables/{id}/deactivate(id=${row.get('TABLE_ID')})}" method="post" data-confirm="Ngừng sử dụng bàn này?">
+                <button class="btn btn-outline" type="submit">Ngừng bàn</button>
+              </form>
+              <form th:if="${canManageTables and row.get('OPERATIONAL_STATUS') == 'DISABLED'}"
+                    th:action="@{/tables/{id}/activate(id=${row.get('TABLE_ID')})}" method="post">
+                <button class="btn btn-outline" type="submit">Kích hoạt</button>
+              </form>
+            </div>
           </article>
         </div>
-        <div class="card empty" th:if="${snapshot.rows.isEmpty()}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i><strong>Chưa có bàn phù hợp</strong><span>Thử từ khóa khác hoặc kiểm tra dữ liệu Oracle.</span></div>
-        <div class="toolbar" th:if="${snapshot.pages > 1}" style="margin-top:20px;justify-content:space-between"><a class="btn btn-outline" th:if="${snapshot.page > 1}" th:href="@{/tables(q=${snapshot.query},page=${snapshot.page - 1})}">Trang trước</a><span th:text="'Trang ' + ${snapshot.page} + '/' + ${snapshot.pages}">Trang</span><a class="btn btn-outline" th:if="${snapshot.page < snapshot.pages}" th:href="@{/tables(q=${snapshot.query},page=${snapshot.page + 1})}">Trang sau</a></div>
+        <div class="card empty" th:if="${snapshot.rows.isEmpty()}">
+          <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+          <strong>Chưa có bàn phù hợp</strong>
+          <span>Thử chọn khu vực khác hoặc xóa từ khóa tìm kiếm.</span>
+        </div>
+        <div class="toolbar table-map-pager" th:if="${snapshot.pages > 1}">
+          <a class="btn btn-outline" th:if="${snapshot.page > 1}"
+             th:href="@{/tables(q=${snapshot.query},area=${selectedArea},page=${snapshot.page - 1})}">Trang trước</a>
+          <span th:text="|Trang ${snapshot.page}/${snapshot.pages}|">Trang</span>
+          <a class="btn btn-outline" th:if="${snapshot.page < snapshot.pages}"
+             th:href="@{/tables(q=${snapshot.query},area=${selectedArea},page=${snapshot.page + 1})}">Trang sau</a>
+        </div>
       </div>
     </main>
     <footer th:replace="~{fragments/footer :: footer}"></footer>

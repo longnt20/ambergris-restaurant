@@ -49,8 +49,23 @@ public class ModuleReadService {
     public Snapshot snapshot(Module module) { return snapshot(module, "", 1); }
 
     public Snapshot snapshot(Module module, String rawQuery, int requestedPage) {
+        return snapshot(module, rawQuery, requestedPage, "");
+    }
+
+    public List<String> tableAreas() {
+        try {
+            return jdbc.queryForList("SELECT DISTINCT AREA FROM RESTAURANT_TABLES WHERE AREA IS NOT NULL ORDER BY AREA",
+                    String.class);
+        } catch (DataAccessException ex) {
+            return List.of();
+        }
+    }
+
+    public Snapshot snapshot(Module module, String rawQuery, int requestedPage, String rawArea) {
         String search = rawQuery == null ? "" : rawQuery.trim();
         if (search.length() > 80) search = search.substring(0, 80);
+        String area = "tables".equals(module.key()) && rawArea != null ? rawArea.trim() : "";
+        if (area.length() > 50) area = area.substring(0, 50);
         try {
             List<String> availableColumns = jdbc.queryForList(
                     "SELECT column_name FROM user_tab_columns WHERE table_name = ? "
@@ -78,8 +93,10 @@ public class ModuleReadService {
                     .map(column -> "UPPER(" + column + ") LIKE ?").toList());
             if (!reservationCustomerSearch.isEmpty()) predicates.add(reservationCustomerSearch);
             if (!tableNumberSearch.isEmpty()) predicates.add(tableNumberSearch);
-            String where = search.isBlank() ? "" : predicates.isEmpty() ? " WHERE 1=0" : " WHERE ("
-                    + String.join(" OR ", predicates) + ")";
+            List<String> filters = new ArrayList<>();
+            if (!search.isBlank()) filters.add(predicates.isEmpty() ? "1=0" : "(" + String.join(" OR ", predicates) + ")");
+            if (!area.isBlank()) filters.add("AREA = ?");
+            String where = filters.isEmpty() ? "" : " WHERE " + String.join(" AND ", filters);
             List<Object> args = new ArrayList<>();
             if (!search.isBlank()) for (int i = 0; i < searchable.size(); i++) args.add("%" + search.toUpperCase(Locale.ROOT) + "%");
             if (!reservationCustomerSearch.isEmpty()) {
@@ -87,6 +104,7 @@ public class ModuleReadService {
                 args.add("%" + search.toUpperCase(Locale.ROOT) + "%");
             }
             if (!tableNumberSearch.isEmpty()) args.add("%" + search + "%");
+            if (!area.isBlank()) args.add(area);
             Long count = jdbc.queryForObject("SELECT COUNT(*) FROM " + module.table() + where, Long.class, args.toArray());
             int pages = Math.max(1, (int) Math.ceil(count / 25.0));
             int page = Math.max(1, Math.min(requestedPage, pages));
