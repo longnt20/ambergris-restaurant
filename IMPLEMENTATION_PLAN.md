@@ -27,3 +27,5 @@ The Stitch manifest specifies slate `#1C242B`, white `#FFFFFF`, coral `#FF8A72`,
 - Use MVC routes for forms and server-rendered data. `/api/test-db` is the only current JSON endpoint; do not invent REST integrations.
 - Validate at DTO and service layers, preserve CSRF and role checks, and format currency/date in Vietnamese.
 - No hardcoded operational records, credentials, prices or mock chart values.
+
+Kế hoạch tách Spring JDBC Service/Repository và chuẩn hóa exception, với cổng kiểm tra theo từng module, nằm ở [REFACTOR_SERVICE_REPOSITORY_PLAN.md](REFACTOR_SERVICE_REPOSITORY_PLAN.md). Đây là công việc kiến trúc riêng; chưa thay đổi mã thực thi trong bước lập kế hoạch.
