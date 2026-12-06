@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Map;
 
+import com.ambergris.ambergris.repository.AccountAuthRepository;
 import com.ambergris.ambergris.service.OracleUserDetailsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +31,7 @@ class OracleUserDetailsServiceTests {
         when(jdbc.queryForList(startsWith("SELECT IS_ACTIVE FROM EMPLOYEES"), eq(7)))
                 .thenReturn(List.of(Map.of("IS_ACTIVE", 1)));
 
-        var account = new OracleUserDetailsService(jdbc).loadUserByUsername("linh");
+        var account = new OracleUserDetailsService(new AccountAuthRepository(jdbc)).loadUserByUsername("linh");
         assertEquals("linh", account.getUsername());
         assertEquals(hash, account.getPassword());
         assertEquals("ROLE_MANAGER", account.getAuthorities().iterator().next().getAuthority());
@@ -42,6 +43,6 @@ class OracleUserDetailsServiceTests {
         when(jdbc.queryForList(startsWith("SELECT column_name"), eq(String.class), eq("APP_USERS")))
                 .thenReturn(List.of("USERNAME"));
         assertThrows(UsernameNotFoundException.class,
-                () -> new OracleUserDetailsService(jdbc).loadUserByUsername("linh"));
+                () -> new OracleUserDetailsService(new AccountAuthRepository(jdbc)).loadUserByUsername("linh"));
     }
 }

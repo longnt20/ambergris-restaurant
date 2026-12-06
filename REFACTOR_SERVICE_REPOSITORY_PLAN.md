@@ -98,4 +98,5 @@ $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User')
 - Giai đoạn 2: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_2_RESULT.md`.
 - Giai đoạn 3: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_3_RESULT.md`.
 - Giai đoạn 4: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_4_RESULT.md`.
-- Giai đoạn 5–6: chưa triển khai.
+- Giai đoạn 5: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_5_RESULT.md`.
+- Giai đoạn 6: chưa triển khai.

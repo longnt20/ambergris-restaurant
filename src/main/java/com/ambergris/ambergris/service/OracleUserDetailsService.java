@@ -5,8 +5,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import com.ambergris.ambergris.repository.AccountAuthRepository;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -17,24 +17,23 @@ import org.springframework.stereotype.Service;
 @Service
 public class OracleUserDetailsService implements UserDetailsService {
     private static final Set<String> ROLES = Set.of("ADMIN", "MANAGER", "WAITER", "CASHIER", "KITCHEN");
-    private final JdbcTemplate jdbc;
+    private final AccountAuthRepository accounts;
 
-    public OracleUserDetailsService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public OracleUserDetailsService(AccountAuthRepository accounts) { this.accounts = accounts; }
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         if (username == null || username.isBlank() || username.length() > 100) throw invalid();
         try {
-            List<String> userColumns = columns("APP_USERS");
+            List<String> userColumns = accounts.userColumns();
             String loginColumn = required(userColumns, "USERNAME", "USER_NAME", "LOGIN_NAME");
             String passwordColumn = required(userColumns, "PASSWORD_HASH", "PASS_HASH", "PASSWORD");
             String roleColumn = required(userColumns, "APP_ROLE", "ROLE", "USER_ROLE", "ROLE_CODE");
             String activeColumn = required(userColumns, "IS_ACTIVE", "ACTIVE", "STATUS", "ACCOUNT_STATUS");
             String employeeColumn = required(userColumns, "EMPLOYEE_ID", "EMP_ID");
 
-            List<Map<String, Object>> users = jdbc.queryForList(
-                    "SELECT " + loginColumn + ", " + passwordColumn + ", " + roleColumn + ", " + activeColumn + ", " + employeeColumn
-                            + " FROM APP_USERS WHERE UPPER(" + loginColumn + ") = UPPER(?)", username.trim());
+            List<Map<String, Object>> users = accounts.users(loginColumn, passwordColumn, roleColumn,
+                    activeColumn, employeeColumn, username.trim());
             if (users.size() != 1) throw invalid();
             Map<String, Object> row = users.get(0);
             String hash = string(row.get(passwordColumn));
@@ -50,16 +49,11 @@ public class OracleUserDetailsService implements UserDetailsService {
     }
 
     private boolean employeeActive(Object id) {
-        List<String> fields = columns("EMPLOYEES");
+        List<String> fields = accounts.employeeColumns();
         String key = required(fields, "EMPLOYEE_ID", "EMP_ID");
         String status = optional(fields, "IS_ACTIVE", "ACTIVE", "STATUS", "EMPLOYMENT_STATUS");
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + (status == null ? key : status)
-                + " FROM EMPLOYEES WHERE " + key + " = ?", id);
+        List<Map<String, Object>> rows = accounts.employees(key, status, id);
         return rows.size() == 1 && (status == null || active(rows.get(0).get(status)));
-    }
-
-    private List<String> columns(String table) {
-        return jdbc.queryForList("SELECT column_name FROM user_tab_columns WHERE table_name = ?", String.class, table);
     }
 
     private static String required(List<String> fields, String... candidates) {
