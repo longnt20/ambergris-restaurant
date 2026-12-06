@@ -4,7 +4,6 @@ import com.ambergris.ambergris.dto.OrderForm;
 import com.ambergris.ambergris.dto.OrderLineForm;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
@@ -14,8 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
+import com.ambergris.ambergris.repository.OrderRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,11 +48,11 @@ public class OrderService {
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("9999999.999");
-    private final JdbcTemplate jdbc;
+    private final OrderRepository orders;
     private final SessionService sessions;
 
-    public OrderService(JdbcTemplate jdbc, SessionService sessions) {
-        this.jdbc = jdbc;
+    public OrderService(OrderRepository orders, SessionService sessions) {
+        this.orders = orders;
         this.sessions = sessions;
     }
 
@@ -62,36 +60,20 @@ public class OrderService {
         Map<String, Object> session = session(sessionId, false);
         String search = query == null ? "" : query.trim();
         if (search.length() > 80) search = search.substring(0, 80);
-        List<CategoryOption> categories = jdbc.query("SELECT CATEGORY_ID, CATEGORY_NAME FROM MENU_CATEGORIES "
-                + "WHERE IS_ACTIVE=1 ORDER BY CATEGORY_NAME",
-                (rs, row) -> new CategoryOption(rs.getLong(1), rs.getString(2)));
-        StringBuilder sql = new StringBuilder("SELECT m.ITEM_ID, m.CATEGORY_ID, m.ITEM_NAME, m.DESCRIPTION, "
-                + "m.CURRENT_PRICE, m.SELLING_UNIT FROM MENU_ITEMS m JOIN MENU_CATEGORIES c "
-                + "ON c.CATEGORY_ID=m.CATEGORY_ID WHERE m.IS_ACTIVE=1 AND m.IS_AVAILABLE=1 AND c.IS_ACTIVE=1");
-        List<Object> args = new ArrayList<>();
-        if (categoryId != null) { sql.append(" AND m.CATEGORY_ID=?"); args.add(categoryId); }
-        if (!search.isBlank()) { sql.append(" AND UPPER(m.ITEM_NAME) LIKE ?"); args.add("%" + search.toUpperCase(Locale.ROOT) + "%"); }
-        sql.append(" ORDER BY m.ITEM_NAME");
-        List<MenuOption> menu = jdbc.query(sql.toString(), (rs, row) -> new MenuOption(rs.getLong("ITEM_ID"),
-                rs.getLong("CATEGORY_ID"), rs.getString("ITEM_NAME"), rs.getString("DESCRIPTION"),
-                rs.getBigDecimal("CURRENT_PRICE"), rs.getString("SELLING_UNIT")), args.toArray());
+        List<CategoryOption> categories = orders.categories().stream()
+                .map(row -> new CategoryOption(row.id(), row.name())).toList();
+        List<MenuOption> menu = orders.menu(search, categoryId).stream()
+                .map(row -> new MenuOption(row.id(), row.categoryId(), row.name(), row.description(),
+                        row.price(), row.unit())).toList();
 
         List<Round> rounds = new ArrayList<>();
         BigDecimal previousTotal = BigDecimal.ZERO;
-        List<Map<String, Object>> orders = jdbc.queryForList("SELECT ORDER_ID, ORDER_TIME, STATUS, NOTE FROM ORDERS "
-                + "WHERE SESSION_ID=? ORDER BY ORDER_ID DESC", sessionId);
-        for (Map<String, Object> order : orders) {
+        for (Map<String, Object> order : orders.orders(sessionId)) {
             long orderId = ((Number) order.get("ORDER_ID")).longValue();
-            List<OrderedLine> lines = jdbc.query("SELECT ORDER_ITEM_ID, ITEM_NAME_SNAPSHOT, QUANTITY, UNIT_PRICE, "
-                    + "UNIT_NAME, NOTE, STATUS FROM ORDER_ITEMS WHERE ORDER_ID=? ORDER BY ORDER_ITEM_ID",
-                    (rs, row) -> {
-                        BigDecimal quantity = rs.getBigDecimal("QUANTITY");
-                        BigDecimal unitPrice = rs.getBigDecimal("UNIT_PRICE");
-                        String status = rs.getString("STATUS");
-                        return new OrderedLine(rs.getLong("ORDER_ITEM_ID"), rs.getString("ITEM_NAME_SNAPSHOT"),
-                                quantity, unitPrice, rs.getString("UNIT_NAME"), rs.getString("NOTE"), status,
-                                "CANCELLED".equals(status) ? BigDecimal.ZERO : lineTotal(unitPrice, quantity));
-                    }, orderId);
+            List<OrderedLine> lines = orders.lines(orderId).stream().map(row ->
+                    new OrderedLine(row.id(), row.name(), row.quantity(), row.unitPrice(), row.unit(),
+                            row.note(), row.status(), "CANCELLED".equals(row.status()) ? BigDecimal.ZERO
+                                    : lineTotal(row.unitPrice(), row.quantity()))).toList();
             BigDecimal total = lines.stream().map(OrderedLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
             previousTotal = previousTotal.add(total);
             boolean cancelable = Set.of("PENDING", "CONFIRMED").contains(order.get("STATUS"))
@@ -120,17 +102,7 @@ public class OrderService {
         String note = optional(form.getNote());
         if (note != null && note.length() > 500) throw new OrderConflictException("Ghi chú đợt gọi món tối đa 500 ký tự.");
         long employeeId = sessions.currentEmployeeId(authentication);
-        GeneratedKeyHolder key = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement("INSERT INTO ORDERS "
-                    + "(SESSION_ID, EMPLOYEE_ID, STATUS, NOTE) VALUES (?, ?, 'CONFIRMED', ?)",
-                    new String[] {"ORDER_ID"});
-            statement.setLong(1, sessionId);
-            statement.setLong(2, employeeId);
-            statement.setString(3, note);
-            return statement;
-        }, key);
-        Number orderId = key.getKey();
+        Long orderId = orders.create(sessionId, employeeId, note);
         if (orderId == null) throw new IllegalStateException("Oracle không trả về mã order.");
         BigDecimal total = BigDecimal.ZERO;
         for (OrderLineForm line : form.getItems()) {
@@ -140,24 +112,20 @@ public class OrderService {
             String lineNote = optional(line.getNote());
             if (lineNote != null && lineNote.length() > 500)
                 throw new OrderConflictException("Ghi chú món tối đa 500 ký tự.");
-            List<Map<String, Object>> items = jdbc.queryForList("SELECT m.ITEM_NAME, m.CURRENT_PRICE, m.SELLING_UNIT, "
-                    + "m.IS_ACTIVE, m.IS_AVAILABLE, c.IS_ACTIVE CATEGORY_ACTIVE FROM MENU_ITEMS m "
-                    + "JOIN MENU_CATEGORIES c ON c.CATEGORY_ID=m.CATEGORY_ID WHERE m.ITEM_ID=? FOR UPDATE", line.getItemId());
-            if (items.size() != 1 || ((Number) items.getFirst().get("IS_ACTIVE")).intValue() != 1
-                    || ((Number) items.getFirst().get("IS_AVAILABLE")).intValue() != 1
-                    || ((Number) items.getFirst().get("CATEGORY_ACTIVE")).intValue() != 1)
+            Map<String, Object> item = orders.lockMenuItem(line.getItemId()).orElse(null);
+            if (item == null || ((Number) item.get("IS_ACTIVE")).intValue() != 1
+                    || ((Number) item.get("IS_AVAILABLE")).intValue() != 1
+                    || ((Number) item.get("CATEGORY_ACTIVE")).intValue() != 1)
                 throw new OrderConflictException("Món đã ngừng bán hoặc không tồn tại. Vui lòng tải lại thực đơn.");
-            Map<String, Object> item = items.getFirst();
             String unit = (String) item.get("SELLING_UNIT");
             if (!"KG".equals(unit) && quantity.stripTrailingZeros().scale() > 0)
                 throw new OrderConflictException("Món bán theo suất hoặc đơn vị chỉ nhận số lượng nguyên.");
             BigDecimal price = (BigDecimal) item.get("CURRENT_PRICE");
             total = total.add(lineTotal(price, quantity));
-            jdbc.update("INSERT INTO ORDER_ITEMS (ORDER_ID, ITEM_ID, ITEM_NAME_SNAPSHOT, QUANTITY, "
-                    + "UNIT_PRICE, UNIT_NAME, NOTE, STATUS) VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING')",
-                    orderId.longValue(), line.getItemId(), item.get("ITEM_NAME"), quantity, price, unit, lineNote);
+            orders.addItem(orderId, line.getItemId(), (String) item.get("ITEM_NAME"),
+                    quantity, price, unit, lineNote);
         }
-        return new PlacedOrder(orderId.longValue(), total);
+        return new PlacedOrder(orderId, total);
     }
 
     @Transactional
@@ -167,22 +135,20 @@ public class OrderService {
         if (Set.of("PREPARING", "READY").contains(target)) requireKitchen(authentication);
         else if (Set.of("SERVED", "CANCELLED").contains(target)) requireAssignedWaiterOrManager(session, authentication);
         else throw new OrderConflictException("Trạng thái món không hợp lệ.");
-        List<Map<String, Object>> orders = jdbc.queryForList("SELECT STATUS FROM ORDERS WHERE ORDER_ID=? "
-                + "AND SESSION_ID=? FOR UPDATE", orderId, sessionId);
-        if (orders.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món.");
-        if ("CANCELLED".equals(orders.getFirst().get("STATUS")))
+        String orderStatus = orders.lockOrderStatus(sessionId, orderId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món."));
+        if ("CANCELLED".equals(orderStatus))
             throw new OrderConflictException("Lượt gọi món đã hủy.");
-        List<String> current = jdbc.queryForList("SELECT STATUS FROM ORDER_ITEMS WHERE ORDER_ITEM_ID=? "
-                + "AND ORDER_ID=? FOR UPDATE", String.class, itemId, orderId);
-        if (current.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món đã gọi.");
+        String current = orders.lockItemStatus(orderId, itemId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món đã gọi."));
         boolean allowed = switch (target) {
-            case "PREPARING", "CANCELLED" -> "WAITING".equals(current.getFirst());
-            case "READY" -> "PREPARING".equals(current.getFirst());
-            case "SERVED" -> "READY".equals(current.getFirst());
+            case "PREPARING", "CANCELLED" -> "WAITING".equals(current);
+            case "READY" -> "PREPARING".equals(current);
+            case "SERVED" -> "READY".equals(current);
             default -> false;
         };
         if (!allowed) throw new OrderConflictException("Không thể chuyển món từ trạng thái hiện tại.");
-        jdbc.update("UPDATE ORDER_ITEMS SET STATUS=? WHERE ORDER_ITEM_ID=?", target, itemId);
+        orders.setItemStatus(itemId, target);
         refreshOrderStatus(orderId);
     }
 
@@ -191,39 +157,30 @@ public class OrderService {
         Map<String, Object> session = session(sessionId, true);
         requireOpen(session);
         requireAssignedWaiterOrManager(session, authentication);
-        List<Map<String, Object>> orders = jdbc.queryForList("SELECT STATUS FROM ORDERS WHERE ORDER_ID=? "
-                + "AND SESSION_ID=? FOR UPDATE", orderId, sessionId);
-        if (orders.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món.");
-        if (!Set.of("PENDING", "CONFIRMED").contains(orders.getFirst().get("STATUS")))
+        String status = orders.lockOrderStatus(sessionId, orderId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món."));
+        if (!Set.of("PENDING", "CONFIRMED").contains(status))
             throw new OrderConflictException("Lượt gọi món đã được chế biến hoặc đã hủy.");
-        List<String> statuses = jdbc.queryForList("SELECT STATUS FROM ORDER_ITEMS WHERE ORDER_ID=? FOR UPDATE", String.class, orderId);
-        if (statuses.isEmpty() || statuses.stream().anyMatch(status -> !"WAITING".equals(status)))
+        List<String> statuses = orders.itemStatuses(orderId, true);
+        if (statuses.isEmpty() || statuses.stream().anyMatch(value -> !"WAITING".equals(value)))
             throw new OrderConflictException("Chỉ hủy toàn bộ lượt khi các món còn đang chờ bếp.");
-        jdbc.update("UPDATE ORDER_ITEMS SET STATUS='CANCELLED' WHERE ORDER_ID=?", orderId);
-        jdbc.update("UPDATE ORDERS SET STATUS='CANCELLED' WHERE ORDER_ID=?", orderId);
+        orders.cancelItems(orderId);
+        orders.cancelOrder(orderId);
     }
 
     private void refreshOrderStatus(long orderId) {
-        List<String> statuses = jdbc.queryForList("SELECT STATUS FROM ORDER_ITEMS WHERE ORDER_ID=?", String.class, orderId);
+        List<String> statuses = orders.itemStatuses(orderId, false);
         String status;
         if (statuses.stream().allMatch("CANCELLED"::equals)) status = "CANCELLED";
         else if (statuses.stream().allMatch(value -> Set.of("SERVED", "CANCELLED").contains(value))) status = "SERVED";
         else if (statuses.stream().anyMatch(value -> Set.of("PREPARING", "READY", "SERVED").contains(value))) status = "PREPARING";
         else status = "CONFIRMED";
-        jdbc.update("UPDATE ORDERS SET STATUS=? WHERE ORDER_ID=?", status, orderId);
+        orders.setOrderStatus(orderId, status);
     }
 
     private Map<String, Object> session(long id, boolean lock) {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.SESSION_ID, s.STATUS, s.EMPLOYEE_ID, "
-                + "s.NUMBER_OF_PEOPLE, e.FULL_NAME EMPLOYEE_NAME, "
-                + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) FROM SESSION_TABLES st "
-                + "JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES, "
-                + "b.STATUS BILL_STATUS, b.PAYMENT_STATUS FROM SERVICE_SESSIONS s "
-                + "JOIN EMPLOYEES e ON e.EMPLOYEE_ID=s.EMPLOYEE_ID "
-                + "LEFT JOIN BILLS b ON b.SESSION_ID=s.SESSION_ID WHERE s.SESSION_ID=?"
-                + (lock ? " FOR UPDATE OF s.STATUS" : ""), id);
-        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ.");
-        return rows.getFirst();
+        return orders.session(id, lock).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ."));
     }
 
     private static void requireOpen(Map<String, Object> session) {

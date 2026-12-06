@@ -4,7 +4,6 @@ import com.ambergris.ambergris.dto.BillForm;
 import com.ambergris.ambergris.dto.PaymentForm;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
@@ -14,8 +13,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
+import com.ambergris.ambergris.repository.BillRepository;
+import com.ambergris.ambergris.repository.PaymentRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,45 +60,28 @@ public class BillService {
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999.99");
-    private final JdbcTemplate jdbc;
+    private final BillRepository bills;
+    private final PaymentRepository payments;
     private final SessionService sessions;
 
-    public BillService(JdbcTemplate jdbc, SessionService sessions) {
-        this.jdbc = jdbc;
+    public BillService(BillRepository bills, PaymentRepository payments, SessionService sessions) {
+        this.bills = bills;
+        this.payments = payments;
         this.sessions = sessions;
     }
 
     public List<Summary> recent() {
-        return jdbc.query("SELECT b.BILL_ID, b.SESSION_ID, b.FINAL_AMOUNT, b.STATUS, b.PAYMENT_STATUS, "
-                + "b.ISSUED_AT, (SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
-                + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
-                + "WHERE st.SESSION_ID=b.SESSION_ID) TABLE_NAMES FROM BILLS b "
-                + "ORDER BY b.BILL_ID DESC FETCH FIRST 50 ROWS ONLY",
-                (rs, row) -> new Summary(rs.getLong("BILL_ID"), rs.getLong("SESSION_ID"),
-                        rs.getString("TABLE_NAMES"), rs.getBigDecimal("FINAL_AMOUNT"),
-                        rs.getString("STATUS"), rs.getString("PAYMENT_STATUS"),
-                        dateTime(rs.getTimestamp("ISSUED_AT"))));
+        return bills.recent().stream().map(row -> new Summary(row.id(), row.sessionId(), row.tables(),
+                row.amount(), row.status(), row.paymentStatus(), dateTime(row.issuedAt()))).toList();
     }
 
-    public List<Map<String, Object>> awaitingBills() {
-        return jdbc.queryForList("SELECT s.SESSION_ID, s.NUMBER_OF_PEOPLE, "
-                + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
-                + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
-                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES FROM SERVICE_SESSIONS s "
-                + "WHERE s.STATUS='ACTIVE' AND NOT EXISTS (SELECT 1 FROM BILLS b WHERE b.SESSION_ID=s.SESSION_ID) "
-                + "AND EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
-                + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' AND oi.STATUS='SERVED') "
-                + "AND NOT EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
-                + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' "
-                + "AND oi.STATUS NOT IN ('SERVED','CANCELLED')) "
-                + "ORDER BY s.SESSION_ID DESC FETCH FIRST 30 ROWS ONLY");
-    }
+    public List<Map<String, Object>> awaitingBills() { return bills.awaitingBills(); }
 
     public Preview preview(long sessionId) {
         Map<String, Object> session = session(sessionId, false);
-        List<Long> bills = jdbc.queryForList("SELECT BILL_ID FROM BILLS WHERE SESSION_ID=?", Long.class, sessionId);
+        List<Long> existingBills = bills.billIds(sessionId);
         List<Line> lines = lines(sessionId);
-        return new Preview(session, lines, subtotal(lines), bills.isEmpty() ? null : bills.getFirst(),
+        return new Preview(session, lines, subtotal(lines), existingBills.isEmpty() ? null : existingBills.getFirst(),
                 !lines.isEmpty() && lines.stream().allMatch(line -> "SERVED".equals(line.status())));
     }
 
@@ -109,8 +91,7 @@ public class BillService {
         if (form == null) throw new BillConflictException("Vui lòng nhập thông tin hóa đơn.");
         Map<String, Object> session = session(sessionId, true);
         if (!"ACTIVE".equals(session.get("STATUS"))) throw new BillConflictException("Phiên đã đóng.");
-        Long existing = jdbc.queryForObject("SELECT COUNT(*) FROM BILLS WHERE SESSION_ID=?", Long.class, sessionId);
-        if (existing != null && existing > 0) throw new BillConflictException("Phiên đã có hóa đơn; không thể lập thêm.");
+        if (bills.countForSession(sessionId) > 0) throw new BillConflictException("Phiên đã có hóa đơn; không thể lập thêm.");
         List<Line> lines = lines(sessionId);
         if (lines.isEmpty()) throw new BillConflictException("Phiên chưa có món hợp lệ để lập hóa đơn.");
         if (lines.stream().anyMatch(line -> !"SERVED".equals(line.status())))
@@ -123,102 +104,64 @@ public class BillService {
         BigDecimal total = subtotal.subtract(discount).add(tax).add(charge);
         if (total.compareTo(MAX_AMOUNT) > 0) throw new BillConflictException("Tổng hóa đơn vượt giới hạn Oracle.");
         long employeeId = sessions.currentEmployeeId(authentication);
-        GeneratedKeyHolder key = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement("INSERT INTO BILLS "
-                    + "(SESSION_ID, EMPLOYEE_ID, ISSUED_AT, SUBTOTAL_AMOUNT, DISCOUNT_AMOUNT, TAX_AMOUNT, "
-                    + "SERVICE_CHARGE_AMOUNT, FINAL_AMOUNT, STATUS, PAYMENT_STATUS) "
-                    + "VALUES (?, ?, SYSTIMESTAMP, ?, ?, ?, ?, ?, 'ISSUED', ?)", new String[] {"BILL_ID"});
-            statement.setLong(1, sessionId);
-            statement.setLong(2, employeeId);
-            statement.setBigDecimal(3, subtotal);
-            statement.setBigDecimal(4, discount);
-            statement.setBigDecimal(5, tax);
-            statement.setBigDecimal(6, charge);
-            statement.setBigDecimal(7, total);
-            statement.setString(8, total.signum() == 0 ? "PAID" : "UNPAID");
-            return statement;
-        }, key);
-        Number id = key.getKey();
+        Long id = bills.create(sessionId, employeeId, subtotal, discount, tax, charge, total,
+                total.signum() == 0 ? "PAID" : "UNPAID");
         if (id == null) throw new IllegalStateException("Oracle không trả về mã hóa đơn.");
         if (total.signum() == 0) sessions.close(sessionId);
-        return id.longValue();
+        return id;
     }
 
     public Detail detail(long billId) {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT b.*, s.STATUS SESSION_STATUS, "
-                + "s.NUMBER_OF_PEOPLE, e.FULL_NAME EMPLOYEE_NAME, "
-                + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
-                + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
-                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES FROM BILLS b "
-                + "JOIN SERVICE_SESSIONS s ON s.SESSION_ID=b.SESSION_ID "
-                + "JOIN EMPLOYEES e ON e.EMPLOYEE_ID=b.EMPLOYEE_ID WHERE b.BILL_ID=?", billId);
-        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn.");
-        Map<String, Object> bill = rows.getFirst();
-        List<Payment> payments = jdbc.query("SELECT PAYMENT_ID, AMOUNT, PAYMENT_METHOD, "
-                + "TRANSACTION_REFERENCE, PAID_AT FROM PAYMENTS WHERE BILL_ID=? AND PAYMENT_STATUS='SUCCESS' "
-                + "ORDER BY PAYMENT_ID DESC", (rs, row) -> new Payment(rs.getLong("PAYMENT_ID"),
-                        rs.getBigDecimal("AMOUNT"), rs.getString("PAYMENT_METHOD"),
-                        rs.getString("TRANSACTION_REFERENCE"), dateTime(rs.getTimestamp("PAID_AT"))), billId);
-        BigDecimal paid = payments.stream().map(Payment::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, Object> bill = bills.detail(billId).orElseThrow(() -> billNotFound());
+        List<Payment> successful = payments.successful(billId).stream()
+                .map(row -> new Payment(row.id(), row.amount(), row.method(), row.reference(),
+                        dateTime(row.paidAt()))).toList();
+        BigDecimal paid = successful.stream().map(Payment::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal remaining = ((BigDecimal) bill.get("FINAL_AMOUNT")).subtract(paid).max(BigDecimal.ZERO);
-        return new Detail(bill, lines(((Number) bill.get("SESSION_ID")).longValue()), payments, paid, remaining);
+        return new Detail(bill, lines(((Number) bill.get("SESSION_ID")).longValue()), successful, paid, remaining);
     }
 
     @Transactional
     public void pay(long billId, PaymentForm form, Authentication authentication) {
         requireCashier(authentication);
-        List<Long> ids = jdbc.queryForList("SELECT SESSION_ID FROM BILLS WHERE BILL_ID=?", Long.class, billId);
-        if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn.");
-        long sessionId = ids.getFirst();
+        long sessionId = bills.sessionId(billId).orElseThrow(() -> billNotFound());
         Map<String, Object> session = session(sessionId, true);
-        if (!"ACTIVE".equals(session.get("STATUS"))) throw new BillConflictException("Phiên đã đóng; không thể thu thêm tiền.");
-        Map<String, Object> bill = jdbc.queryForMap("SELECT FINAL_AMOUNT, STATUS, PAYMENT_STATUS FROM BILLS "
-                + "WHERE BILL_ID=? AND SESSION_ID=? FOR UPDATE", billId, sessionId);
+        if (!"ACTIVE".equals(session.get("STATUS")))
+            throw new BillConflictException("Phiên đã đóng; không thể thu thêm tiền.");
+        Map<String, Object> bill = bills.lockForPayment(billId, sessionId).orElseThrow(() -> billNotFound());
         if (!"ISSUED".equals(bill.get("STATUS")) || "PAID".equals(bill.get("PAYMENT_STATUS")))
             throw new BillConflictException("Hóa đơn không còn ở trạng thái cho phép thu tiền.");
         BigDecimal amount = positive(form == null ? null : form.getAmount());
         String method = form.getPaymentMethod();
         if (method == null || !Set.of("CASH", "BANK_TRANSFER").contains(method))
             throw new BillConflictException("Phương thức thanh toán không hợp lệ.");
-        BigDecimal received = jdbc.queryForObject("SELECT NVL(SUM(AMOUNT),0) FROM PAYMENTS "
-                + "WHERE BILL_ID=? AND PAYMENT_STATUS='SUCCESS'", BigDecimal.class, billId);
+        BigDecimal received = payments.received(billId);
         BigDecimal due = (BigDecimal) bill.get("FINAL_AMOUNT");
         BigDecimal remaining = due.subtract(received == null ? BigDecimal.ZERO : received);
         if (remaining.signum() <= 0 || amount.compareTo(remaining) > 0)
             throw new BillConflictException("Số tiền thu vượt số còn lại của hóa đơn.");
         String reference = reference(form, method);
-        Long duplicate = jdbc.queryForObject("SELECT COUNT(*) FROM PAYMENTS WHERE TRANSACTION_REFERENCE=?", Long.class, reference);
-        if (duplicate != null && duplicate > 0) throw new BillConflictException("Giao dịch này đã được ghi nhận.");
-        jdbc.update("INSERT INTO PAYMENTS (BILL_ID, AMOUNT, PAYMENT_METHOD, PAYMENT_STATUS, "
-                + "TRANSACTION_REFERENCE, PAID_AT) VALUES (?, ?, ?, 'SUCCESS', ?, SYSTIMESTAMP)",
-                billId, amount, method, reference);
+        if (payments.countReference(reference) > 0)
+            throw new BillConflictException("Giao dịch này đã được ghi nhận.");
+        payments.create(billId, amount, method, reference);
         boolean complete = amount.compareTo(remaining) == 0;
-        jdbc.update("UPDATE BILLS SET PAYMENT_STATUS=? WHERE BILL_ID=?",
-                complete ? "PAID" : "PARTIALLY_PAID", billId);
+        bills.setPaymentStatus(billId, complete ? "PAID" : "PARTIALLY_PAID");
         if (complete) sessions.close(sessionId);
     }
 
     private Map<String, Object> session(long id, boolean lock) {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.SESSION_ID, s.STATUS, s.NUMBER_OF_PEOPLE, "
-                + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
-                + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
-                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES FROM SERVICE_SESSIONS s WHERE s.SESSION_ID=?"
-                + (lock ? " FOR UPDATE OF s.STATUS" : ""), id);
-        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ.");
-        return rows.getFirst();
+        return bills.session(id, lock).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ."));
+    }
+
+    private static ResponseStatusException billNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn.");
     }
 
     private List<Line> lines(long sessionId) {
-        return jdbc.query("SELECT oi.ITEM_NAME_SNAPSHOT, oi.QUANTITY, oi.UNIT_NAME, oi.UNIT_PRICE, oi.STATUS "
-                + "FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
-                + "WHERE o.SESSION_ID=? AND o.STATUS<>'CANCELLED' AND oi.STATUS<>'CANCELLED' "
-                + "ORDER BY o.ORDER_ID, oi.ORDER_ITEM_ID", (rs, row) -> {
-                    BigDecimal quantity = rs.getBigDecimal("QUANTITY");
-                    BigDecimal price = rs.getBigDecimal("UNIT_PRICE");
-                    return new Line(rs.getString("ITEM_NAME_SNAPSHOT"), quantity, rs.getString("UNIT_NAME"),
-                            price, price.multiply(quantity).setScale(2, RoundingMode.HALF_UP), rs.getString("STATUS"));
-                }, sessionId);
+        return bills.lines(sessionId).stream().map(row -> new Line(row.name(), row.quantity(), row.unit(),
+                row.price(), row.price().multiply(row.quantity()).setScale(2, RoundingMode.HALF_UP),
+                row.status())).toList();
     }
 
     private static BigDecimal subtotal(List<Line> lines) {
