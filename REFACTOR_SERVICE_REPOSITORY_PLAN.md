@@ -90,3 +90,9 @@ $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User')
 - Controller không chứa SQL; Service không chứa `JdbcTemplate` hoặc câu SQL; Repository không chứa logic HTTP/UI. Các trường hợp ngoại lệ phải được nêu rõ trong tài liệu.
 - Không mất thông báo lỗi tại form, không đổi quyền truy cập, không tạo endpoint mới, không đổi schema Oracle và không ghi secret vào repository.
 - Mỗi module có commit riêng và có thể hoàn nguyên độc lập nếu xuất hiện hồi quy.
+
+## 9. Tiến độ thực hiện
+
+- Giai đoạn 0: hoàn tất; baseline và bằng chứng ở `REFACTOR_PHASE_0_BASELINE.md`.
+- Giai đoạn 1: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_1_RESULT.md`.
+- Giai đoạn 2–6: chưa triển khai.

@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -211,6 +215,35 @@ class OracleIntegrationTests {
         assertEquals("DISABLED", jdbc.queryForObject("SELECT OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, id));
         tables.setStatus(id, "ACTIVE");
         assertEquals("ACTIVE", jdbc.queryForObject("SELECT OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, id));
+    }
+
+    @Test
+    void categoryAndTableHttpContractsSurviveRepositorySplit() throws Exception {
+        var admin = users.loadUserByUsername("admin01");
+        long missingCategory = jdbc.queryForObject("SELECT NVL(MAX(CATEGORY_ID),0)+1000 FROM MENU_CATEGORIES", Long.class);
+        long missingTable = jdbc.queryForObject("SELECT NVL(MAX(TABLE_ID),0)+1000 FROM RESTAURANT_TABLES", Long.class);
+        mvc.perform(get("/categories/{id}/edit", missingCategory).with(user(admin))).andExpect(status().isNotFound());
+        mvc.perform(get("/tables/{id}/edit", missingTable).with(user(admin))).andExpect(status().isNotFound());
+
+        int number = 100000000 + Math.floorMod(UUID.randomUUID().hashCode(), 700000000);
+        TableForm table = new TableForm();
+        table.setTableNumber(number); table.setCapacity(6); table.setArea("IT"); table.setTableShape("RECTANGULAR");
+        tables.create(table);
+        mvc.perform(post("/tables").with(user(admin)).with(csrf())
+                        .param("tableNumber", String.valueOf(number)).param("capacity", "6")
+                        .param("area", "IT").param("tableShape", "RECTANGULAR"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(containsString("Số bàn đã tồn tại")));
+
+        CategoryForm category = new CategoryForm();
+        category.setCategoryName("IT-Danh-muc-" + UUID.randomUUID().toString().substring(0, 8));
+        categories.create(category);
+        mvc.perform(post("/categories").with(user(admin)).with(csrf())
+                        .param("categoryName", category.getCategoryName()))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(containsString("Tên danh mục đã tồn tại")));
     }
 
     @Test
