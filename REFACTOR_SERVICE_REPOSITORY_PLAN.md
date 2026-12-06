@@ -95,4 +95,5 @@ $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User')
 
 - Giai đoạn 0: hoàn tất; baseline và bằng chứng ở `REFACTOR_PHASE_0_BASELINE.md`.
 - Giai đoạn 1: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_1_RESULT.md`.
-- Giai đoạn 2–6: chưa triển khai.
+- Giai đoạn 2: hoàn tất; mã, cổng kiểm tra và giới hạn ở `REFACTOR_PHASE_2_RESULT.md`.
+- Giai đoạn 3–6: chưa triển khai.

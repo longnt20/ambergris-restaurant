@@ -164,6 +164,38 @@ class OracleIntegrationTests {
     }
 
     @Test
+    void menuPaginationAndStatusFiltersKeepDatabaseOrder() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        CategoryForm category = new CategoryForm();
+        category.setCategoryName("IT-Page-" + marker);
+        categories.create(category);
+        long categoryId = jdbc.queryForObject("SELECT CATEGORY_ID FROM MENU_CATEGORIES WHERE CATEGORY_NAME=?",
+                Long.class, category.getCategoryName());
+        MenuItemForm item = new MenuItemForm();
+        item.setCategoryId(categoryId);
+        item.setCurrentPrice(new BigDecimal("120000"));
+        item.setSellingUnit("PLATE");
+        item.setAvailable(true);
+        for (int index = 0; index < 26; index++) {
+            item.setItemName("IT-Page-" + marker + "-" + index);
+            items.create(item);
+        }
+        String search = "IT-Page-" + marker;
+        var first = items.list(search, categoryId, "ACTIVE", 1);
+        var second = items.list(search, categoryId, "ACTIVE", 2);
+        assertEquals(26, first.count());
+        assertEquals(2, first.pages());
+        assertEquals(25, first.rows().size());
+        assertEquals(1, second.rows().size());
+        assertTrue(first.rows().getLast().id() > second.rows().getFirst().id());
+        assertEquals(2, items.list(search, categoryId, "ACTIVE", 99).page());
+
+        items.setActive(second.rows().getFirst().id(), false);
+        assertEquals(25, items.list(search, categoryId, "ACTIVE", 1).count());
+        assertEquals(1, items.list(search, categoryId, "INACTIVE", 1).count());
+    }
+
+    @Test
     void reservationCreateEditConfirmAndCancelRollBack() {
         String marker = UUID.randomUUID().toString().substring(0, 8);
         CustomerForm customer = new CustomerForm();
