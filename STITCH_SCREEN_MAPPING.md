@@ -9,8 +9,8 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Tổng quan nhà hàng | `node_12346521482900019706` | M11 | `/dashboard`, `dashboard/index` | Oracle-backed |
 | Trang chủ công khai | `node_6904788157340709754` | P2 | None | Deferred public site |
 | Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index` | Oracle-backed read only |
-| Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `module/list` and `reservations/form` | Working CRUD/confirm/cancel |
-| Phiên phục vụ | `node_15091178873248009190` | M08 | `/sessions`, `module/list` | Read only |
+| Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `module/list` and `reservations/form`; `/sessions/new?reservationId={id}` | Working CRUD/confirm/cancel and check-in from confirmed booking; date/status filters pending |
+| Phiên phục vụ | `node_15091178873248009190` | M08 | `/sessions`, `sessions/index`; `/sessions/new`, `sessions/form`; `/sessions/{id}`, `sessions/detail` | Walk-in/check-in, live cards, detail and paid-bill close implemented; Chrome preview at 1280/768/390 reviewed, live-user QA pending |
 | Gọi món POS | `node_6727670785031772892` | M09 | `/orders`, `module/list` | Read only |
 | Hóa đơn và thanh toán | `node_14056122119732982485` | M10 | `/bills`, `module/list` | Read only |
 | Danh mục món ăn | `node_598049850732370965` | M01 | `/categories`, `module/list` and `categories/form` | Working CRUD |

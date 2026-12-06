@@ -44,7 +44,7 @@ public class AdminPageController {
     }
 
     @GetMapping({"/categories", "/menu-items", "/tables", "/customers", "/employees", "/users",
-            "/reservations", "/sessions", "/orders", "/bills"})
+            "/reservations", "/orders", "/bills"})
     public String module(HttpServletRequest request, Model model, Authentication authentication,
                          @RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = "1") int page) {

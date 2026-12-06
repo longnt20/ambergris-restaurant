@@ -1,6 +1,6 @@
 # Ambergris backend integration
 
-This application currently uses Spring MVC/Thymeleaf, not a business REST API. Business screens submit forms to MVC controllers and read Oracle through services. `/api/test-db` is the only current JSON endpoint and is restricted to ADMIN/MANAGER.
+This application currently uses Spring MVC/Thymeleaf, not a business REST API. Business screens submit forms to MVC controllers and read Oracle through services. `/api/test-db` is a diagnostic JSON endpoint enabled only under Spring profile `demo` and restricted to ADMIN/MANAGER; other `/api/**` routes are denied by default.
 
 | Module | Existing server routes | State / missing backend work |
 |---|---|---|
@@ -10,8 +10,8 @@ This application currently uses Spring MVC/Thymeleaf, not a business REST API. B
 | M04 Tables | `GET /tables` | Status display works; create/edit/deactivate routes are missing. |
 | M05 Customers | `GET /customers`, `/customers/new`, `/{id}/edit`; POST create/update/activate/deactivate | Existing CRUD. |
 | M06 Employees/users | `GET /employees`, `GET /users` | Read only. Staff and account administration routes are missing. |
-| M07 Reservations | `GET /reservations`, `/reservations/new`, `/{id}/edit`; POST create/update/confirm/cancel | Existing write flow. Admission into a service session is missing. |
-| M08 Sessions | `GET /sessions` | Read only. Open/detail/close and table locking flows are missing. |
+| M07 Reservations | `GET /reservations`, `/reservations/new`, `/{id}/edit`; POST create/update/confirm/cancel; `GET /sessions/new?reservationId={id}` | Confirmed reservation can check in through a session form. Admission transaction sets `CHECKED_IN`; close sets `COMPLETED`. Date/status filters remain missing. |
+| M08 Sessions | `GET /sessions`, `/sessions/new`, `/sessions/{id}`; `POST /sessions`, `/sessions/{id}/close` | Walk-in and reservation admission, live table/staff selection, detail, and paid-bill close work through Oracle. Open and close require ADMIN/MANAGER/WAITER plus CSRF. No JSON REST endpoint is introduced. POS and bill creation remain M09/M10 work. |
 | M09 Orders | `GET /orders` | Read only. Session-scoped POS order write/detail routes are missing. |
 | M10 Bills/payments | `GET /bills` | Read only. Issue/detail/pay/print routes are missing. |
 | M11 Dashboard/reports | `GET /dashboard`, `GET /reports` | Oracle-backed summaries and Chart.js exist. |

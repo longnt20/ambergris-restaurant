@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body><div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('sessions')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><a th:href="@{/sessions}">← Phiên phục vụ</a><h1 th:text="${title}">Chi tiết phiên</h1><p>Theo dõi bàn, lượt gọi món và hóa đơn của phiên.</p></div></div>
+      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
+      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+      <section class="card card-body session-detail-summary">
+        <div><span class="badge" th:attr="data-tone=${detail.session.get('STATUS') == 'ACTIVE' ? 'warning' : 'success'}" th:text="${#messages.msgOrNull('value.' + detail.session.get('STATUS')) ?: detail.session.get('STATUS')}">Trạng thái</span><h2 th:text="'#SS-' + ${detail.session.get('SESSION_ID')}">Phiên</h2></div>
+        <div class="session-card-facts"><div><span>Số khách</span><strong th:text="${detail.session.get('NUMBER_OF_PEOPLE')}">0</strong></div><div><span>Nhân viên</span><strong th:text="${detail.session.get('EMPLOYEE_NAME')}">Nhân viên</strong></div><div><span>Khách đặt bàn</span><strong th:text="${detail.session.get('CUSTOMER_NAME') == null ? 'Khách vãng lai' : detail.session.get('CUSTOMER_NAME')}">Khách</strong></div><div><span>Đặt bàn</span><strong th:text="${detail.session.get('RESERVATION_ID') == null ? 'Không có' : '#' + detail.session.get('RESERVATION_ID')}">Đặt bàn</strong></div></div>
+        <div th:if="${canClose and detail.session.get('STATUS') == 'ACTIVE'}"><form th:if="${!detail.bills.isEmpty() and detail.bills[0].get('STATUS') == 'ISSUED' and detail.bills[0].get('PAYMENT_STATUS') == 'PAID'}" th:action="@{/sessions/{id}/close(id=${detail.session.get('SESSION_ID')})}" method="post" data-confirm="Đóng phiên và giải phóng bàn?"><button class="btn btn-primary" type="submit">Đóng phiên</button></form><p th:unless="${!detail.bills.isEmpty() and detail.bills[0].get('STATUS') == 'ISSUED' and detail.bills[0].get('PAYMENT_STATUS') == 'PAID'}">Chỉ đóng phiên sau khi hóa đơn đã phát hành và thanh toán đủ.</p></div>
+      </section>
+      <div class="session-detail-grid">
+        <section class="card card-body"><h2>Bàn phục vụ</h2><ul><li th:each="table : ${detail.tables}" th:text="'Bàn ' + ${table.get('TABLE_NUMBER')} + ' · ' + ${table.get('AREA')} + ' · ' + ${table.get('CAPACITY')} + ' chỗ'"></li></ul></section>
+        <section class="card card-body"><h2>Lượt gọi món</h2><p th:if="${detail.orders.isEmpty()}">Chưa có lượt gọi món.</p><ul th:unless="${detail.orders.isEmpty()}"><li th:each="order : ${detail.orders}" th:with="state=${#messages.msgOrNull('value.' + order.get('STATUS')) ?: order.get('STATUS')}" th:text="'#' + ${order.get('ORDER_ID')} + ' · ' + ${state}"></li></ul></section>
+        <section class="card card-body"><h2>Hóa đơn</h2><p th:if="${detail.bills.isEmpty()}">Chưa có hóa đơn.</p><ul th:unless="${detail.bills.isEmpty()}"><li th:each="bill : ${detail.bills}" th:with="state=${#messages.msgOrNull('value.' + bill.get('STATUS')) ?: bill.get('STATUS')}, paid=${#messages.msgOrNull('value.' + bill.get('PAYMENT_STATUS')) ?: bill.get('PAYMENT_STATUS')}" th:text="'#' + ${bill.get('BILL_ID')} + ' · ' + ${state} + ' · ' + ${paid}"></li></ul></section>
+      </div>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div></div><script th:src="@{/js/app.js}"></script>
+</body></html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body><div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('sessions')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h1 th:text="${title}">Mở phiên</h1><p>Chọn bàn thực tế, số khách và nhân viên phụ trách. Bàn được kiểm tra lại khi xác nhận.</p></div></div>
+      <div class="card card-body" style="max-width:900px">
+        <div class="notice notice-warning" th:if="${formError}" th:text="${formError}"></div>
+        <form th:object="${form}" th:action="@{/sessions}" method="post" data-prevent-double-submit th:unless="${formError}">
+          <input type="hidden" th:field="*{reservationId}">
+          <div class="notice notice-warning" th:each="error : ${#fields.globalErrors()}" th:text="${error}"></div>
+          <p class="notice" th:if="*{reservationId != null}" th:text="'Tiếp nhận đặt bàn #' + *{reservationId} + '. Trạng thái sẽ chuyển sang đã nhận khách khi mở phiên.'"></p>
+          <div class="form-two">
+            <div class="field"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required><small th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}"></small></div>
+            <div class="field"><label for="end">Kết thúc dự kiến *</label><input id="end" type="datetime-local" th:field="*{expectedEndTime}" required><small th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}"></small></div>
+          </div>
+          <div class="field" style="margin-top:18px"><label for="employee">Nhân viên phụ trách *</label><select id="employee" th:field="*{employeeId}" required><option value="">Chọn nhân viên</option><option th:each="employee : ${employeeOptions}" th:value="${employee.get('EMPLOYEE_ID')}" th:text="${employee.get('FULL_NAME') + ' · ' + employee.get('POSITION')}"></option></select><small th:if="${#fields.hasErrors('employeeId')}" th:errors="*{employeeId}"></small></div>
+          <fieldset class="session-table-fieldset"><legend>Chọn bàn *</legend><p>Chọn một hoặc nhiều bàn đủ sức chứa. Bàn bận hoặc trùng lịch sẽ được báo khi lưu.</p><div class="reservation-table-options"><label class="reservation-table-option" th:each="table : ${tableOptions}"><input type="checkbox" th:field="*{tableIds}" th:value="${table.get('TABLE_ID')}"><span><strong th:text="'Bàn ' + ${table.get('TABLE_NUMBER')}">Bàn</strong><small th:text="${table.get('AREA') + ' · ' + table.get('CAPACITY') + ' chỗ'}">Khu vực</small></span></label></div></fieldset>
+          <div class="session-actions session-form-actions"><a class="btn btn-outline" th:href="@{/sessions}">Hủy</a><button class="btn btn-primary" type="submit" th:text="*{reservationId == null} ? 'Mở phiên' : 'Nhận khách và mở phiên'">Mở phiên</button></div>
+        </form>
+        <a class="btn btn-outline" th:if="${formError}" th:href="@{/reservations}">Trở lại đặt bàn</a>
+      </div>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div></div><script th:src="@{/js/app.js}"></script>
+</body></html>

@@ -3,6 +3,7 @@ package com.ambergris.ambergris.service;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -37,8 +38,8 @@ public class ReservationService {
         Map<String, Object> row = rows.getFirst();
         ReservationForm form = new ReservationForm();
         form.setCustomerId(((Number) row.get("CUSTOMER_ID")).longValue());
-        form.setArrivalTime(((Timestamp) row.get("ARRIVAL_TIME")).toLocalDateTime());
-        form.setExpectedEndTime(((Timestamp) row.get("EXPECTED_END_TIME")).toLocalDateTime());
+        form.setArrivalTime(((Timestamp) row.get("ARRIVAL_TIME")).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES));
+        form.setExpectedEndTime(((Timestamp) row.get("EXPECTED_END_TIME")).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES));
         form.setNumberOfPeople(((Number) row.get("NUMBER_OF_PEOPLE")).intValue());
         form.setNote((String) row.get("NOTE"));
         form.setTableIds(jdbc.queryForList("SELECT TABLE_ID FROM RESERVATION_TABLES WHERE RESERVATION_ID = ?", Long.class, id));

@@ -18,6 +18,7 @@ Lệnh này chỉ cập nhật tài khoản được chọn khi người quản 
 ## Chức năng đã triển khai
 
 - Trang đăng nhập bằng Spring Security, BCrypt, CSRF và kiểm tra vai trò từ APP_USERS cùng trạng thái EMPLOYEES. Trang đăng ký nội bộ mới là biểu mẫu tham khảo; chưa có quy trình cấp tài khoản hoặc mã mời an toàn.
+- API chẩn đoán `/api/test-db` mặc định tắt; chỉ bật khi chủ động chạy ứng dụng với Spring profile `demo` và đăng nhập bằng ADMIN/MANAGER. Không bật profile này khi bàn giao.
 - Dashboard và các trang phân hệ đọc dữ liệu Oracle, tìm kiếm, phân trang. Mật khẩu, hash, token và lương không được hiển thị trong bảng chung. Quản trị viên và quản lý có quyền xem nhân viên, tài khoản, báo cáo; thu ngân có quyền xem hóa đơn.
 - Danh mục món, món ăn và khách hàng: thêm, sửa, kích hoạt, ngừng hoạt động với xác thực dữ liệu và ràng buộc quyền tại backend.
 - Đặt bàn: thêm, sửa, xác nhận, hủy; chọn nhiều bàn, kiểm tra sức chứa, bàn đang phục vụ và khoảng thời gian trùng trong transaction. Chỉ đặt bàn đang chờ hoặc đã xác nhận mới có thể sửa.
@@ -37,6 +38,6 @@ Kiểm tra tổng hợp trên schema cho thấy các giá trị PASSWORD_HASH hi
 
 Chạy .\mvnw.cmd test cho bộ kiểm tra không phụ thuộc Oracle. Bộ kiểm tra gồm render trang, phân quyền, CSRF và cấu hình xác thực.
 
-Để chạy tích hợp Oracle trong terminal hiện tại, trước hết nạp biến User bằng $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User'), sau đó chạy .\mvnw.cmd '-Dtest=OracleIntegrationTests' '-Dambergris.oracle.it=true' test. Các bài kiểm tra ghi chạy trong transaction và được rollback sau mỗi bài; Oracle vẫn có thể tăng bộ đếm identity dù bản ghi được rollback. Bài kiểm tra đăng nhập dùng hash BCrypt tạm, cũng được rollback. POS và thanh toán chưa triển khai nên chưa có bài kiểm tra nghiệp vụ cho các luồng này.
+Để chạy tích hợp Oracle trong terminal hiện tại, trước hết nạp biến User bằng $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User'), sau đó chạy .\mvnw.cmd '-Dtest=OracleIntegrationTests,SessionConcurrencyOracleTests' '-Dambergris.oracle.it=true' test. Các bài kiểm tra ghi trong `OracleIntegrationTests` chạy trong transaction và được rollback; bài kiểm tra đồng thời tạo bàn/phiên tạm rồi xóa đúng các bản ghi đó. Oracle vẫn có thể tăng bộ đếm identity. Bài kiểm tra đăng nhập dùng hash BCrypt tạm và được rollback. POS và thanh toán chưa triển khai nên chưa có bài kiểm tra nghiệp vụ cho các luồng này.
 
 Chi tiết phân hệ và các yêu cầu còn lại nằm trong AMBERGRIS_MODULES.md và TASTE_SKILL.md.

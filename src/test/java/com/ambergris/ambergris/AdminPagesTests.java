@@ -20,6 +20,8 @@ import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.CategoryService;
 import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ReservationService;
+import com.ambergris.ambergris.service.SessionService;
+import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
@@ -40,6 +42,7 @@ class AdminPagesTests {
     @MockitoBean CategoryService categories;
     @MockitoBean MenuItemService items;
     @MockitoBean ReservationService reservations;
+    @MockitoBean SessionService sessions;
     @MockitoBean TableStatusService tableStatus;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
@@ -132,6 +135,71 @@ class AdminPagesTests {
     }
 
     @Test
+    void confirmedReservationLinksToCheckIn() throws Exception {
+        var module = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("reservations")).findFirst().orElseThrow();
+        var snapshot = new ModuleReadService.Snapshot(List.of("RESERVATION_ID", "STATUS"),
+                List.of(Map.of("RESERVATION_ID", "15", "STATUS", "CONFIRMED")), 1L, null, 1, 1, "");
+        when(modules.module("reservations")).thenReturn(module);
+        when(modules.snapshot(eq(module), eq(""), eq(1))).thenReturn(snapshot);
+        mvc.perform(get("/reservations").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("/sessions/new?reservationId=15")));
+    }
+
+    @Test
+    void sessionPagesAndCloseRespectRoleAndCsrf() throws Exception {
+        SessionForm form = new SessionForm();
+        form.setEmployeeId(3L);
+        form.setExpectedEndTime(java.time.LocalDateTime.now().plusHours(2));
+        when(sessions.newForm(eq(null), any())).thenReturn(form);
+        when(sessions.tables()).thenReturn(List.of(Map.of("TABLE_ID", 2L, "TABLE_NUMBER", "02", "CAPACITY", 4, "AREA", "Sảnh")));
+        when(sessions.employees(any())).thenReturn(List.of(Map.of("EMPLOYEE_ID", 3L, "FULL_NAME", "Lan", "POSITION", "WAITER")));
+        when(sessions.recent(eq(true))).thenReturn(List.of());
+        mvc.perform(get("/sessions").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Mở phiên khách vãng lai")));
+        mvc.perform(get("/sessions/new").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Bàn 02")));
+        mvc.perform(get("/sessions/new").with(user("cashier").roles("CASHIER"))).andExpect(status().isForbidden());
+        mvc.perform(post("/sessions/7/close").with(user("cashier").roles("CASHIER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sessions/7/close").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sessionCardAndDetailRenderWithoutEnablingUnpaidClose() throws Exception {
+        when(sessions.recent(eq(true))).thenReturn(List.of(Map.of(
+                "SESSION_ID", 7L, "NUMBER_OF_PEOPLE", 2, "STATUS", "ACTIVE", "EMPLOYEE_NAME", "Lan",
+                "TABLE_NAMES", "02", "ORDER_COUNT", 0, "PAYMENT_STATUS", "UNPAID")));
+        mvc.perform(get("/sessions").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Bàn 02")));
+        when(sessions.detail(7L)).thenReturn(new SessionService.SessionDetail(
+                Map.of("SESSION_ID", 7L, "NUMBER_OF_PEOPLE", 2, "STATUS", "ACTIVE", "EMPLOYEE_NAME", "Lan"),
+                List.of(Map.of("TABLE_NUMBER", "02", "AREA", "Sảnh", "CAPACITY", 4)), List.of(), List.of()));
+        mvc.perform(get("/sessions/7").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Chỉ đóng phiên sau khi hóa đơn")))
+                .andExpect(content().string(not(containsString("action=\"/sessions/7/close\""))));
+    }
+
+    @Test
+    void confirmedCheckInFormAndPaidCloseControlRender() throws Exception {
+        SessionForm form = new SessionForm();
+        form.setReservationId(15L);
+        form.setEmployeeId(3L);
+        form.setExpectedEndTime(java.time.LocalDateTime.now().plusHours(2));
+        form.setTableIds(List.of(2L));
+        when(sessions.newForm(eq(15L), any())).thenReturn(form);
+        when(sessions.tables()).thenReturn(List.of(Map.of("TABLE_ID", 2L, "TABLE_NUMBER", "02", "CAPACITY", 4, "AREA", "Sảnh")));
+        when(sessions.employees(any())).thenReturn(List.of(Map.of("EMPLOYEE_ID", 3L, "FULL_NAME", "Lan", "POSITION", "WAITER")));
+        mvc.perform(get("/sessions/new").param("reservationId", "15").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Nhận khách và mở phiên")));
+        when(sessions.detail(7L)).thenReturn(new SessionService.SessionDetail(
+                Map.of("SESSION_ID", 7L, "NUMBER_OF_PEOPLE", 2, "STATUS", "ACTIVE", "EMPLOYEE_NAME", "Lan"),
+                List.of(), List.of(), List.of(Map.of("BILL_ID", 9L, "STATUS", "ISSUED", "PAYMENT_STATUS", "PAID"))));
+        mvc.perform(get("/sessions/7").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("action=\"/sessions/7/close\"")));
+    }
+
+    @Test
     void managerSeesRevenueFromSuccessfulPayments() throws Exception {
         when(reports.calculate(any(LocalDate.class), any(LocalDate.class))).thenReturn(
                 new ReportService.Report(BigDecimal.valueOf(1250000), 2, 3, BigDecimal.valueOf(625000),
@@ -155,5 +223,29 @@ class AdminPagesTests {
         mvc.perform(post("/categories").param("categoryName", "Hải sản")
                 .with(user("manager").roles("MANAGER")).with(csrf()))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void futureBusinessWritesRequireRoleAndCsrf() throws Exception {
+        mvc.perform(post("/sessions").with(user("cashier").roles("CASHIER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/orders").with(user("cashier").roles("CASHIER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/bills/1/pay").with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sessions").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/tables").with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void diagnosticApiIsDisabledOutsideDemoProfile() throws Exception {
+        mvc.perform(get("/api/test-db").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/test-db").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/unknown").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
     }
 }

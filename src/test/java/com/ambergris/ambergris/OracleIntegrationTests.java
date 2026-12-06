@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ import com.ambergris.ambergris.dto.CategoryForm;
 import com.ambergris.ambergris.dto.CustomerForm;
 import com.ambergris.ambergris.dto.MenuItemForm;
 import com.ambergris.ambergris.dto.ReservationForm;
+import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.service.CategoryService;
 import com.ambergris.ambergris.service.AccountPasswordResetService;
 import com.ambergris.ambergris.service.CustomerService;
@@ -29,6 +31,7 @@ import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.TableStatusService;
+import com.ambergris.ambergris.service.SessionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +55,7 @@ class OracleIntegrationTests {
     @Autowired MenuItemService items;
     @Autowired CustomerService customers;
     @Autowired ReservationService reservations;
+    @Autowired SessionService sessions;
     @Autowired ModuleReadService modules;
     @Autowired ReportService reports;
     @Autowired DashboardService dashboard;
@@ -157,5 +163,73 @@ class OracleIntegrationTests {
         reservations.changeStatus(id, "CONFIRMED");
         reservations.changeStatus(id, "CANCELLED");
         assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, id));
+    }
+
+    @Test
+    void confirmedReservationChecksInAndPaidSessionClosesWithRollback() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        CustomerForm customer = new CustomerForm();
+        customer.setFullName("IT Phiên " + marker);
+        customer.setEmail("session-" + marker + "@example.invalid");
+        customers.create(customer);
+        long customerId = jdbc.queryForObject("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE EMAIL=?", Long.class, customer.getEmail());
+        int tableNumber = 100000000 + (int) (Math.random() * 800000000);
+        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER, CAPACITY, AREA) VALUES (?, 4, 'IT')", tableNumber);
+        long tableId = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, tableNumber);
+        String username = jdbc.queryForObject("SELECT u.USERNAME FROM APP_USERS u JOIN EMPLOYEES e ON e.EMPLOYEE_ID=u.EMPLOYEE_ID "
+                + "WHERE u.APP_ROLE='WAITER' AND u.IS_ACTIVE=1 AND e.IS_ACTIVE=1 FETCH FIRST 1 ROWS ONLY", String.class);
+        var auth = new UsernamePasswordAuthenticationToken(username, "", List.of(new SimpleGrantedAuthority("ROLE_WAITER")));
+        long employeeId = sessions.currentEmployeeId(auth);
+        ReservationForm reservation = new ReservationForm();
+        reservation.setCustomerId(customerId);
+        reservation.setArrivalTime(LocalDateTime.now().plusMinutes(10));
+        reservation.setExpectedEndTime(LocalDateTime.now().plusHours(2));
+        reservation.setNumberOfPeople(2);
+        reservation.setTableIds(List.of(tableId));
+        long reservationId = reservations.create(reservation);
+        reservations.changeStatus(reservationId, "CONFIRMED");
+
+        SessionForm checkIn = sessions.newForm(reservationId, auth);
+        long sessionId = sessions.open(checkIn, auth);
+        assertEquals("CHECKED_IN", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
+        assertEquals(1, tableStatus.current().get(String.valueOf(tableId)).activeSessions());
+        assertEquals(1, sessions.detail(sessionId).tables().size());
+        assertTrue(sessions.recent(true).stream().anyMatch(row -> ((Number) row.get("SESSION_ID")).longValue() == sessionId));
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(checkIn, auth));
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.close(sessionId));
+
+        jdbc.update("INSERT INTO BILLS (SESSION_ID, EMPLOYEE_ID, ISSUED_AT, SUBTOTAL_AMOUNT, FINAL_AMOUNT, STATUS, PAYMENT_STATUS) "
+                + "VALUES (?, ?, SYSTIMESTAMP, 100, 100, 'ISSUED', 'PAID')", sessionId, employeeId);
+        long billId = jdbc.queryForObject("SELECT BILL_ID FROM BILLS WHERE SESSION_ID=?", Long.class, sessionId);
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.close(sessionId));
+        jdbc.update("INSERT INTO PAYMENTS (BILL_ID, AMOUNT, PAYMENT_METHOD, PAYMENT_STATUS) VALUES (?, 100, 'CASH', 'SUCCESS')", billId);
+        sessions.close(sessionId);
+        assertEquals("CLOSED", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+        assertEquals("COMPLETED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
+        assertEquals(0, tableStatus.current().get(String.valueOf(tableId)).activeSessions());
+        assertTrue(sessions.recent(false).stream().anyMatch(row -> ((Number) row.get("SESSION_ID")).longValue() == sessionId));
+    }
+
+    @Test
+    void walkInRejectsOccupiedInactiveAndOverCapacityTablesWithRollback() {
+        int tableNumber = 100000000 + Math.floorMod(UUID.randomUUID().hashCode(), 800000000);
+        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER, CAPACITY, AREA) VALUES (?, 2, 'IT')", tableNumber);
+        long tableId = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, tableNumber);
+        String username = jdbc.queryForObject("SELECT u.USERNAME FROM APP_USERS u JOIN EMPLOYEES e ON e.EMPLOYEE_ID=u.EMPLOYEE_ID "
+                + "WHERE u.APP_ROLE='WAITER' AND u.IS_ACTIVE=1 AND e.IS_ACTIVE=1 FETCH FIRST 1 ROWS ONLY", String.class);
+        var auth = new UsernamePasswordAuthenticationToken(username, "", List.of(new SimpleGrantedAuthority("ROLE_WAITER")));
+        SessionForm form = sessions.newForm(null, auth);
+        form.setTableIds(List.of(tableId));
+        form.setNumberOfPeople(3);
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(form, auth));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM SERVICE_SESSIONS s JOIN SESSION_TABLES st "
+                + "ON st.SESSION_ID=s.SESSION_ID WHERE st.TABLE_ID=?", Long.class, tableId));
+        form.setNumberOfPeople(2);
+        long sessionId = sessions.open(form, auth);
+        assertEquals("ACTIVE", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(form, auth));
+        jdbc.update("UPDATE SERVICE_SESSIONS SET STATUS='CANCELLED', END_TIME=SYSTIMESTAMP WHERE SESSION_ID=?", sessionId);
+        jdbc.update("UPDATE RESTAURANT_TABLES SET OPERATIONAL_STATUS='DISABLED' WHERE TABLE_ID=?", tableId);
+        assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(form, auth));
     }
 }

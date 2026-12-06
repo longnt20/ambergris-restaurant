@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('sessions')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page" id="main">
+      <div class="page-header"><div><h1>Phiên phục vụ</h1><p>Theo dõi bàn đang phục vụ và lịch sử phiên gần đây.</p></div></div>
+      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
+      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+      <section class="card card-body session-toolbar" aria-label="Lọc và mở phiên">
+        <nav class="session-tabs" aria-label="Trạng thái phiên">
+          <a th:classappend="${view == 'active'} ? ' is-active'" th:href="@{/sessions(view='active')}">Đang hoạt động</a>
+          <a th:classappend="${view == 'history'} ? ' is-active'" th:href="@{/sessions(view='history')}">Lịch sử gần đây</a>
+        </nav>
+        <div class="session-actions" th:if="${canOpen}">
+          <a class="btn btn-outline" th:href="@{/reservations}"><i class="bi bi-calendar-check" aria-hidden="true"></i>Nhận khách từ đặt bàn</a>
+          <a class="btn btn-primary" th:href="@{/sessions/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Mở phiên khách vãng lai</a>
+        </div>
+      </section>
+      <div class="session-grid" th:if="${!sessions.isEmpty()}">
+        <article class="card card-body session-card" th:each="item : ${sessions}">
+          <div class="session-card-top"><span th:text="'#SS-' + ${item.get('SESSION_ID')}">#SS</span><span class="badge" th:attr="data-tone=${item.get('STATUS') == 'ACTIVE' ? 'warning' : 'success'}" th:text="${#messages.msgOrNull('value.' + item.get('STATUS')) ?: item.get('STATUS')}">Trạng thái</span></div>
+          <h2 th:text="${item.get('TABLE_NAMES') == null ? 'Chưa gán bàn' : 'Bàn ' + item.get('TABLE_NAMES')}">Bàn</h2>
+          <div class="session-card-facts">
+            <div><span>Số khách</span><strong th:text="${item.get('NUMBER_OF_PEOPLE')} + ' khách'">Khách</strong></div>
+            <div><span>Phụ trách</span><strong th:text="${item.get('EMPLOYEE_NAME')}">Nhân viên</strong></div>
+            <div><span>Lượt gọi món</span><strong th:text="${item.get('ORDER_COUNT')}">0</strong></div>
+            <div><span>Thanh toán</span><strong th:text="${item.get('PAYMENT_STATUS') == null ? 'Chưa lập hóa đơn' : (#messages.msgOrNull('value.' + item.get('PAYMENT_STATUS')) ?: item.get('PAYMENT_STATUS'))}">Chưa lập hóa đơn</strong></div>
+          </div>
+          <a class="btn btn-outline" th:href="@{/sessions/{id}(id=${item.get('SESSION_ID')})}">Xem chi tiết phiên</a>
+        </article>
+      </div>
+      <div th:if="${sessions.isEmpty()}"><div th:replace="~{fragments/ui :: emptyState('Chưa có phiên phục vụ', 'Nhận khách từ đặt bàn hoặc mở phiên mới khi khách đến.')}"></div></div>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer>
+  </div>
+</div><script th:src="@{/js/app.js}"></script>
+</body></html>
