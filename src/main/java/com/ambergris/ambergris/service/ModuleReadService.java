@@ -52,12 +52,15 @@ public class ModuleReadService {
         String search = rawQuery == null ? "" : rawQuery.trim();
         if (search.length() > 80) search = search.substring(0, 80);
         try {
-            List<String> columns = jdbc.queryForList(
+            List<String> availableColumns = jdbc.queryForList(
                     "SELECT column_name FROM user_tab_columns WHERE table_name = ? "
                     + "AND (data_type IN ('VARCHAR2','NVARCHAR2','CHAR','NCHAR','NUMBER','DATE') "
                     + "OR data_type LIKE 'TIMESTAMP%') ORDER BY column_id",
-                    String.class, module.table()).stream().filter(ModuleReadService::safeColumn)
-                    .limit("tables".equals(module.key()) ? 12 : 8).toList();
+                    String.class, module.table()).stream().filter(ModuleReadService::safeColumn).toList();
+            List<String> columns = "customers".equals(module.key())
+                    ? List.of("CUSTOMER_ID", "FULL_NAME", "PHONE", "EMAIL", "LOYALTY_POINTS", "IS_ACTIVE").stream()
+                        .filter(availableColumns::contains).toList()
+                    : availableColumns.stream().limit("tables".equals(module.key()) ? 12 : 8).toList();
             if (columns.isEmpty()) return new Snapshot(List.of(), List.of(), null,
                     "Không tìm thấy bảng hoặc cột có thể hiển thị trong schema hiện tại.", 1, 1, search);
             List<String> searchable = jdbc.query("SELECT column_name FROM user_tab_columns WHERE table_name = ? "
@@ -69,9 +72,12 @@ public class ModuleReadService {
             String reservationCustomerSearch = "reservations".equals(module.key()) && !search.isBlank()
                     ? "EXISTS (SELECT 1 FROM CUSTOMERS c WHERE c.CUSTOMER_ID = RESERVATIONS.CUSTOMER_ID "
                       + "AND (UPPER(c.FULL_NAME) LIKE ? OR UPPER(c.PHONE) LIKE ?))" : "";
+            String tableNumberSearch = "tables".equals(module.key()) && !search.isBlank()
+                    ? "TO_CHAR(TABLE_NUMBER) LIKE ?" : "";
             List<String> predicates = new ArrayList<>(searchable.stream()
                     .map(column -> "UPPER(" + column + ") LIKE ?").toList());
             if (!reservationCustomerSearch.isEmpty()) predicates.add(reservationCustomerSearch);
+            if (!tableNumberSearch.isEmpty()) predicates.add(tableNumberSearch);
             String where = search.isBlank() ? "" : predicates.isEmpty() ? " WHERE 1=0" : " WHERE ("
                     + String.join(" OR ", predicates) + ")";
             List<Object> args = new ArrayList<>();
@@ -80,6 +86,7 @@ public class ModuleReadService {
                 args.add("%" + search.toUpperCase(Locale.ROOT) + "%");
                 args.add("%" + search.toUpperCase(Locale.ROOT) + "%");
             }
+            if (!tableNumberSearch.isEmpty()) args.add("%" + search + "%");
             Long count = jdbc.queryForObject("SELECT COUNT(*) FROM " + module.table() + where, Long.class, args.toArray());
             int pages = Math.max(1, (int) Math.ceil(count / 25.0));
             int page = Math.max(1, Math.min(requestedPage, pages));

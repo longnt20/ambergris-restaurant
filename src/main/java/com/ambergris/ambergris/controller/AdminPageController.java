@@ -43,8 +43,7 @@ public class AdminPageController {
         return "dashboard/index";
     }
 
-    @GetMapping({"/categories", "/menu-items", "/tables", "/customers", "/employees", "/users",
-            "/reservations", "/orders"})
+    @GetMapping({"/categories", "/tables", "/customers", "/employees", "/users", "/orders"})
     public String module(HttpServletRequest request, Model model, Authentication authentication,
                          @RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = "1") int page) {
@@ -55,8 +54,9 @@ public class AdminPageController {
         var snapshot = modules.snapshot(definition, q, page);
         model.addAttribute("snapshot", snapshot);
         if ("tables".equals(key) && snapshot.error() == null) model.addAttribute("tableStates", tableStatus.current());
-        model.addAttribute("editable", java.util.Set.of("categories", "menu-items", "customers").contains(key)
+        model.addAttribute("editable", java.util.Set.of("categories", "customers").contains(key)
                 && GlobalViewModel.canManage(authentication));
+        model.addAttribute("canManageTables", "tables".equals(key) && GlobalViewModel.canManage(authentication));
         model.addAttribute("idColumn", switch (key) {
             case "categories" -> "CATEGORY_ID";
             case "customers" -> "CUSTOMER_ID";

@@ -65,11 +65,11 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 ### 5. Hoàn thiện các màn hình P0 đã có backend
 
-- [ ] M01: kiểm tra phản hồi tên danh mục trùng, trường bắt buộc và trường hợp danh mục còn món đang bán trên Oracle thật.
-- [ ] M02: thay danh sách cột chung bằng dữ liệu JOIN danh mục phù hợp màn hình Stitch; thêm lọc danh mục/trạng thái. Kiểm tra xóa mềm món có lịch sử; chỉ xét xóa vật lý món thử nghiệm khi FK cho phép.
-- [ ] M04: thêm/sửa/ngừng bàn, kiểm tra mã bàn trùng và không ngừng bàn đang có phiên theo quy tắc DB.
-- [ ] M05: xác nhận khách mới chọn được trong form đặt bàn; hiển thị điểm hiện có nếu schema hỗ trợ.
-- [ ] M07: lọc lịch theo ngày/trạng thái và hiển thị xung đột rõ ràng trên form.
+  - [x] M01: kiểm tra phản hồi tên danh mục trùng, trường bắt buộc và trường hợp danh mục còn món đang bán trên Oracle thật.
+  - [x] M02: thay danh sách cột chung bằng dữ liệu JOIN danh mục phù hợp màn hình Stitch; thêm lọc danh mục/trạng thái. Kiểm tra xóa mềm món có lịch sử; chỉ xét xóa vật lý món thử nghiệm khi FK cho phép. Giao diện dùng xóa mềm; lịch sử `ORDER_ITEMS` được giữ nguyên.
+  - [x] M04: thêm/sửa/ngừng bàn, kiểm tra mã bàn trùng và không ngừng bàn đang có phiên theo quy tắc DB. Đồng thời chặn ngừng khi còn lịch đặt sắp tới.
+  - [x] M05: xác nhận khách mới chọn được trong form đặt bàn; hiển thị điểm hiện có nếu schema hỗ trợ.
+  - [x] M07: lọc lịch theo ngày/trạng thái và hiển thị xung đột rõ ràng trên form.
 
 ### 6. M00 + M12 — Nghiệm thu và bàn giao
 

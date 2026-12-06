@@ -21,6 +21,7 @@ import com.ambergris.ambergris.dto.CustomerForm;
 import com.ambergris.ambergris.dto.MenuItemForm;
 import com.ambergris.ambergris.dto.ReservationForm;
 import com.ambergris.ambergris.dto.SessionForm;
+import com.ambergris.ambergris.dto.TableForm;
 import com.ambergris.ambergris.service.CategoryService;
 import com.ambergris.ambergris.service.AccountPasswordResetService;
 import com.ambergris.ambergris.service.CustomerService;
@@ -31,6 +32,7 @@ import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.TableStatusService;
+import com.ambergris.ambergris.service.TableService;
 import com.ambergris.ambergris.service.SessionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -60,6 +62,7 @@ class OracleIntegrationTests {
     @Autowired ReportService reports;
     @Autowired DashboardService dashboard;
     @Autowired TableStatusService tableStatus;
+    @Autowired TableService tables;
     @Autowired OracleUserDetailsService users;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired AccountPasswordResetService passwordReset;
@@ -105,6 +108,7 @@ class OracleIntegrationTests {
         category.setDescription("Kiểm tra rollback");
         categories.create(category);
         long categoryId = jdbc.queryForObject("SELECT CATEGORY_ID FROM MENU_CATEGORIES WHERE CATEGORY_NAME=?", Long.class, category.getCategoryName());
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> categories.create(category));
         category.setDescription("Đã sửa");
         categories.update(categoryId, category);
         assertEquals("Đã sửa", categories.find(categoryId).getDescription());
@@ -117,11 +121,14 @@ class OracleIntegrationTests {
         item.setAvailable(true);
         items.create(item);
         long itemId = jdbc.queryForObject("SELECT ITEM_ID FROM MENU_ITEMS WHERE ITEM_NAME=?", Long.class, item.getItemName());
+        assertTrue(items.list(item.getItemName(), categoryId, "ACTIVE", 1).rows().stream()
+                .anyMatch(row -> row.id() == itemId && row.category().equals(category.getCategoryName())));
         assertThrows(IllegalStateException.class, () -> categories.setActive(categoryId, false));
         item.setCurrentPrice(new BigDecimal("150000.00"));
         items.update(itemId, item);
         assertEquals(0, items.find(itemId).getCurrentPrice().compareTo(new BigDecimal("150000")));
         items.setActive(itemId, false);
+        assertTrue(items.list(item.getItemName(), categoryId, "INACTIVE", 1).rows().stream().anyMatch(row -> row.id() == itemId));
         categories.setActive(categoryId, false);
         categories.setActive(categoryId, true);
 
@@ -130,11 +137,16 @@ class OracleIntegrationTests {
         customer.setEmail("it-" + marker + "@example.invalid");
         customers.create(customer);
         long customerId = jdbc.queryForObject("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE EMAIL=?", Long.class, customer.getEmail());
+        assertTrue(reservations.customers().stream().anyMatch(row -> ((Number) row.get("CUSTOMER_ID")).longValue() == customerId));
         customer.setFullName("IT Khách đã sửa " + marker);
         customers.update(customerId, customer);
         assertEquals(customer.getFullName(), customers.find(customerId).getFullName());
         customers.setActive(customerId, false);
+        assertFalse(reservations.customers().stream().anyMatch(row -> ((Number) row.get("CUSTOMER_ID")).longValue() == customerId));
         customers.setActive(customerId, true);
+        var customerSnapshot = modules.snapshot(modules.module("customers"), customer.getFullName(), 1);
+        Long loyaltyColumns = jdbc.queryForObject("SELECT COUNT(*) FROM USER_TAB_COLUMNS WHERE TABLE_NAME='CUSTOMERS' AND COLUMN_NAME='LOYALTY_POINTS'", Long.class);
+        assertEquals(loyaltyColumns != null && loyaltyColumns > 0, customerSnapshot.columns().contains("LOYALTY_POINTS"));
     }
 
     @Test
@@ -156,13 +168,37 @@ class OracleIntegrationTests {
         form.setNumberOfPeople(2);
         form.setTableIds(java.util.List.of(tableId));
         long id = reservations.create(form);
+        assertThrows(TableService.TableConflictException.class, () -> tables.setStatus(tableId, "DISABLED"));
+        var collision = assertThrows(ReservationService.ReservationConflictException.class, () -> reservations.create(form));
+        assertTrue(collision.getMessage().contains("Bàn "));
+        assertTrue(collision.getMessage().contains("chọn bàn hoặc giờ khác"));
+        assertTrue(reservations.list(arrival.toLocalDate(), "PENDING", 1).rows().stream().anyMatch(row -> row.id() == id));
+        assertFalse(reservations.list(arrival.toLocalDate().plusDays(1), "PENDING", 1).rows().stream().anyMatch(row -> row.id() == id));
         assertEquals(customerId, reservations.find(id).getCustomerId());
         form.setExpectedEndTime(arrival.plusHours(3));
         reservations.update(id, form);
         assertEquals(arrival.plusHours(3), reservations.find(id).getExpectedEndTime());
         reservations.changeStatus(id, "CONFIRMED");
+        assertTrue(reservations.list(arrival.toLocalDate(), "CONFIRMED", 1).rows().stream().anyMatch(row -> row.id() == id));
         reservations.changeStatus(id, "CANCELLED");
         assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, id));
+    }
+
+    @Test
+    void tableManagementHonorsOracleConstraintsAndActiveSession() {
+        int number = 700000 + Math.abs(UUID.randomUUID().hashCode() % 100000);
+        TableForm form = new TableForm();
+        form.setTableNumber(number); form.setCapacity(4); form.setArea("IT");
+        tables.create(form);
+        long id = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, number);
+        assertEquals(4, tables.find(id).getCapacity());
+        assertThrows(TableService.TableConflictException.class, () -> tables.create(form));
+        form.setCapacity(6); tables.update(id, form);
+        assertEquals(6, tables.find(id).getCapacity());
+        tables.setStatus(id, "DISABLED");
+        assertEquals("DISABLED", jdbc.queryForObject("SELECT OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, id));
+        tables.setStatus(id, "ACTIVE");
+        assertEquals("ACTIVE", jdbc.queryForObject("SELECT OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, id));
     }
 
     @Test
@@ -193,6 +229,7 @@ class OracleIntegrationTests {
         long sessionId = sessions.open(checkIn, auth);
         assertEquals("CHECKED_IN", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
         assertEquals(1, tableStatus.current().get(String.valueOf(tableId)).activeSessions());
+        assertThrows(TableService.TableConflictException.class, () -> tables.setStatus(tableId, "DISABLED"));
         assertEquals(1, sessions.detail(sessionId).tables().size());
         assertTrue(sessions.recent(true).stream().anyMatch(row -> ((Number) row.get("SESSION_ID")).longValue() == sessionId));
         assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(checkIn, auth));

@@ -13,11 +13,25 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.security.core.Authentication;
+import java.time.LocalDate;
 
 @Controller
 public class ReservationController {
     private final ReservationService reservations;
     public ReservationController(ReservationService reservations) { this.reservations = reservations; }
+
+    @GetMapping("/reservations")
+    public String index(@RequestParam(required = false) LocalDate date, @RequestParam(defaultValue = "") String status,
+                        @RequestParam(defaultValue = "1") int page, Authentication authentication, Model model) {
+        model.addAttribute("title", "Quản lý đặt bàn");
+        model.addAttribute("date", date);
+        model.addAttribute("status", status);
+        model.addAttribute("reservations", reservations.list(date, status, page));
+        model.addAttribute("canReserve", authentication != null && authentication.getAuthorities().stream().anyMatch(
+                authority -> java.util.Set.of("ROLE_ADMIN", "ROLE_MANAGER", "ROLE_WAITER").contains(authority.getAuthority())));
+        return "reservations/index";
+    }
 
     @GetMapping("/reservations/new")
     public String newForm(Model model, @RequestParam(required = false) Long tableId) {

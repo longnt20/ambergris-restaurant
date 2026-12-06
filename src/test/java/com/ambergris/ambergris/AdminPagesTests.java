@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -25,6 +26,7 @@ import com.ambergris.ambergris.service.OrderService;
 import com.ambergris.ambergris.service.BillService;
 import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.service.TableStatusService;
+import com.ambergris.ambergris.service.TableService;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
 import java.math.BigDecimal;
@@ -48,6 +50,7 @@ class AdminPagesTests {
     @MockitoBean OrderService orders;
     @MockitoBean BillService bills;
     @MockitoBean TableStatusService tableStatus;
+    @MockitoBean TableService tables;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
 
@@ -106,11 +109,51 @@ class AdminPagesTests {
     }
 
     @Test
+    void categoryFormRejectsMissingName() throws Exception {
+        mvc.perform(post("/categories").with(user("manager").roles("MANAGER")).with(csrf())
+                        .param("categoryName", "").param("description", "Mô tả"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Vui lòng nhập tên danh mục")));
+    }
+
+    @Test
+    void categoryFormShowsDuplicateNameError() throws Exception {
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("UQ_MENU_CATEGORIES_NAME"))
+                .when(categories).create(any());
+        mvc.perform(post("/categories").with(user("manager").roles("MANAGER")).with(csrf())
+                        .param("categoryName", "Hải sản").param("description", "Mô tả"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Tên danh mục đã tồn tại")));
+    }
+
+    @Test
     void managerCanOpenMenuItemForm() throws Exception {
         when(items.categories()).thenReturn(List.of());
         mvc.perform(get("/menu-items/new").with(user("manager").roles("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Giá bán")));
+    }
+
+    @Test
+    void menuListUsesCategoryAndStatusFilters() throws Exception {
+        when(items.categories()).thenReturn(List.of(new MenuItemService.CategoryOption(4L, "Hải sản", true)));
+        when(items.list(eq("tôm"), eq(4L), eq("ACTIVE"), eq(1))).thenReturn(new MenuItemService.MenuPage(
+                List.of(new MenuItemService.MenuRow(9L, "Tôm sú", "Hải sản", new BigDecimal("120000"), "PLATE", true, true)), 1, 1, 1));
+        mvc.perform(get("/menu-items").param("q", "tôm").param("categoryId", "4").param("status", "ACTIVE")
+                        .with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Tôm sú")))
+                .andExpect(content().string(containsString("Hải sản")));
+    }
+
+    @Test
+    void tableWritesRequireManagerAndCsrf() throws Exception {
+        mvc.perform(get("/tables/new").with(user("waiter").roles("WAITER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/tables/new").with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Số bàn")));
+        mvc.perform(post("/tables").with(user("manager").roles("MANAGER"))
+                .param("tableNumber", "101").param("capacity", "4").param("area", "Sảnh"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/tables").with(user("waiter").roles("WAITER")).with(csrf())
+                .param("tableNumber", "101").param("capacity", "4").param("area", "Sảnh"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -125,13 +168,9 @@ class AdminPagesTests {
 
     @Test
     void waiterCanUseReservationActionsFromList() throws Exception {
-        var module = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("reservations")).findFirst().orElseThrow();
-        var snapshot = new ModuleReadService.Snapshot(
-                List.of("RESERVATION_ID", "STATUS"),
-                List.of(Map.of("RESERVATION_ID", "15", "STATUS", "PENDING")),
-                1L, null, 1, 1, "");
-        when(modules.module("reservations")).thenReturn(module);
-        when(modules.snapshot(eq(module), eq(""), eq(1))).thenReturn(snapshot);
+        when(reservations.list(eq(null), eq(""), eq(1))).thenReturn(new ReservationService.ReservationPage(
+                List.of(new ReservationService.ReservationRow(15L, "Nguyễn An", "0901234567",
+                        java.time.LocalDateTime.of(2026, 12, 7, 18, 0), 2, "02", "PENDING")), 1, 1, 1));
         mvc.perform(get("/reservations").with(user("waiter").roles("WAITER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/reservations/15/confirm")))
@@ -140,13 +179,21 @@ class AdminPagesTests {
 
     @Test
     void confirmedReservationLinksToCheckIn() throws Exception {
-        var module = ModuleReadService.MODULES.stream().filter(item -> item.key().equals("reservations")).findFirst().orElseThrow();
-        var snapshot = new ModuleReadService.Snapshot(List.of("RESERVATION_ID", "STATUS"),
-                List.of(Map.of("RESERVATION_ID", "15", "STATUS", "CONFIRMED")), 1L, null, 1, 1, "");
-        when(modules.module("reservations")).thenReturn(module);
-        when(modules.snapshot(eq(module), eq(""), eq(1))).thenReturn(snapshot);
+        when(reservations.list(eq(null), eq(""), eq(1))).thenReturn(new ReservationService.ReservationPage(
+                List.of(new ReservationService.ReservationRow(15L, "Nguyễn An", "0901234567",
+                        java.time.LocalDateTime.of(2026, 12, 7, 18, 0), 2, "02", "CONFIRMED")), 1, 1, 1));
         mvc.perform(get("/reservations").with(user("waiter").roles("WAITER")))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("/sessions/new?reservationId=15")));
+    }
+
+    @Test
+    void reservationListAcceptsDateAndStatusFilters() throws Exception {
+        LocalDate date = LocalDate.of(2026, 12, 7);
+        when(reservations.list(eq(date), eq("CONFIRMED"), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
+        mvc.perform(get("/reservations").param("date", "2026-12-07").param("status", "CONFIRMED")
+                        .with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Không có lịch đặt phù hợp")));
     }
 
     @Test

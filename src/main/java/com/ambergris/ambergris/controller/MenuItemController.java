@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -21,6 +23,19 @@ public class MenuItemController {
 
     @ModelAttribute("categoryOptions")
     public Object categoryOptions() { return items.categories(); }
+
+    @GetMapping("/menu-items")
+    public String index(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) Long categoryId,
+                        @RequestParam(defaultValue = "") String status, @RequestParam(defaultValue = "1") int page,
+                        Authentication authentication, Model model) {
+        model.addAttribute("title", "Thực đơn hải sản");
+        model.addAttribute("items", items.list(q, categoryId, status, page));
+        model.addAttribute("query", q);
+        model.addAttribute("selectedCategoryId", categoryId);
+        model.addAttribute("status", status);
+        model.addAttribute("editable", GlobalViewModel.canManage(authentication));
+        return "menu/index";
+    }
 
     @GetMapping("/menu-items/new")
     public String createForm(Model model) {

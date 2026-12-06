@@ -8,13 +8,13 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Đăng ký tài khoản | `node_2162723033723997034` | M03 | `/register`, `auth/register` | Preview, no safe registration backend |
 | Tổng quan nhà hàng | `node_12346521482900019706` | M11 | `/dashboard`, `dashboard/index` | Oracle-backed |
 | Trang chủ công khai | `node_6904788157340709754` | P2 | None | Deferred public site |
-| Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index` | Oracle-backed read only |
-| Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `module/list` and `reservations/form`; `/sessions/new?reservationId={id}` | Working CRUD/confirm/cancel and check-in from confirmed booking; date/status filters pending |
+| Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index`; `/tables/new`, `tables/form` | Oracle-backed create/edit/disable with active-session guard |
+| Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `reservations/index` and `reservations/form`; `/sessions/new?reservationId={id}` | Date/status filters, CRUD/confirm/cancel and check-in implemented |
 | Phiên phục vụ | `node_15091178873248009190` | M08 | `/sessions`, `sessions/index`; `/sessions/new`, `sessions/form`; `/sessions/{id}`, `sessions/detail` | Walk-in/check-in, live cards, detail and paid-bill close implemented; Chrome preview at 1280/768/390 reviewed, live-user QA pending |
 | Gọi món POS | `node_6727670785031772892` | M09 | `/sessions/{id}/orders`, `orders/pos`; `/orders` list | Session POS and order writes implemented; Chrome preview at 1280 px reviewed, live-user QA pending |
 | Hóa đơn và thanh toán | `node_14056122119732982485` | M10 | `/bills`, `bills/index`; `/sessions/{id}/bill/new`, `bills/new`; `/bills/{id}`, `bills/detail`; `/bills/{id}/print`, `bills/print` | Oracle-backed issue/payment/print implemented; Chrome preview at 1280 px reviewed, live-user QA pending |
 | Danh mục món ăn | `node_598049850732370965` | M01 | `/categories`, `module/list` and `categories/form` | Working CRUD |
-| Thực đơn | `node_3278575520841748580` | M02 | `/menu-items`, `module/list` and `menu/form` | Working CRUD |
+| Thực đơn | `node_3278575520841748580` | M02 | `/menu-items`, `menu/index` and `menu/form` | Category JOIN, category/status filters and soft deactivation |
 | Khách hàng | `node_3866469909240510011` | M05 | `/customers`, `module/list` and `customers/form` | Working CRUD |
 | Nhân viên | `node_6655568672066997796` | M06 | `/employees`, `module/list` | Read only |
 | Tài khoản và phân quyền | `node_2425900729818186081` | M03/M06 | `/users`, `module/list` | Read only |
@@ -23,7 +23,7 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | 404 | `node_4902366562762728670` | M00 | `error/404` | Existing |
 | 500 | `node_12596020417047108492` | M00 | `error/500` | Existing |
 | Trang chủ mobile | `node_6203576949494714592` | P2 | None | Responsive public variant, deferred |
-| Sơ đồ bàn ăn mobile | `node_2878489613187758013` | M04 | `/tables` | Responsive variant |
+| Sơ đồ bàn ăn mobile | `node_2878489613187758013` | M04 | `/tables`, `tables/index` | Responsive card variant; browser comparison pending |
 | Gọi món POS mobile | `node_5564532301752116529` | M09 | `/sessions/{id}/orders`, `orders/pos` | Responsive variant reviewed at 390 px in Chrome preview, live-user QA pending |
 | Hóa đơn và thanh toán mobile | `node_6246903110086790203` | M10 | `/bills/{id}`, `bills/detail` | Responsive variant reviewed at 390 px in Chrome preview, live-user QA pending |
 

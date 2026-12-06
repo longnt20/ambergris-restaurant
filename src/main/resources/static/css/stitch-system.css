@@ -31,6 +31,7 @@ html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);fo
 .data-table td{font-size:14px;font-variant-numeric:tabular-nums}.data-table tbody tr:hover{background:#f5faff}
 .badge{background:#eef0ff;color:#003ea8}.badge-warning{background:#ffede3;color:#6e3900}.badge-error{background:#ffedea;color:#93000b}
 .notice{background:#dcfce7;border-color:#a7e5b9;color:#005320}.notice-warning{background:#ffede3;border-color:#f6caa7;color:#6e3900}
+.row-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.row-actions form,.table-card-actions form{margin:0}.filter-count{margin-left:auto;font-size:13px;color:var(--muted)}.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line)}.cell-subtitle{display:block;color:var(--muted);font-size:12px;margin-top:4px}.field-error{color:var(--error)}.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}.badge[data-tone=success]{background:#dcfce7;color:#005320}.badge[data-tone=warning]{background:#ffede3;color:#6e3900}.badge[data-tone=neutral]{background:#eef0f2;color:#40484f}
 .dash-stat strong{color:var(--ink)}.dash-stat-top i{background:#edf5fc;color:#51606f}
 .dash-panel-heading h2{color:var(--ink)}.status-pill{background:#eef0ff;color:#003ea8}
 .table-card-icon{background:#edf5fc;color:#51606f}.reservation-table-option:has(input:checked){border-color:var(--stitch-primary);background:#edf5fc}

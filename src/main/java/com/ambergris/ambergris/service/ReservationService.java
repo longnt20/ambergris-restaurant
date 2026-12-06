@@ -3,9 +3,11 @@ package com.ambergris.ambergris.service;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
 import java.util.stream.Collectors;
 
 import com.ambergris.ambergris.dto.ReservationForm;
@@ -18,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ReservationService {
+    public record ReservationRow(long id, String customer, String phone, LocalDateTime arrival,
+                                 int people, String tables, String status) {}
+    public record ReservationPage(List<ReservationRow> rows, int page, int pages, long count) {}
     public static class ReservationConflictException extends RuntimeException {
         public ReservationConflictException(String message) { super(message); }
     }
@@ -30,6 +35,27 @@ public class ReservationService {
 
     public List<Map<String, Object>> tables() {
         return jdbc.queryForList("SELECT TABLE_ID, TABLE_NUMBER, CAPACITY, AREA FROM RESTAURANT_TABLES WHERE OPERATIONAL_STATUS = 'ACTIVE' ORDER BY AREA, TABLE_NUMBER");
+    }
+
+    public ReservationPage list(LocalDate date, String status, int requestedPage) {
+        String state = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!List.of("", "PENDING", "CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "NO_SHOW").contains(state)) state = "";
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (date != null) { where.append(" AND r.ARRIVAL_TIME>=? AND r.ARRIVAL_TIME<?"); args.add(Timestamp.valueOf(date.atStartOfDay())); args.add(Timestamp.valueOf(date.plusDays(1).atStartOfDay())); }
+        if (!state.isBlank()) { where.append(" AND r.STATUS=?"); args.add(state); }
+        String from = " FROM RESERVATIONS r JOIN CUSTOMERS c ON c.CUSTOMER_ID=r.CUSTOMER_ID";
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from + where, Long.class, args.toArray());
+        long count = total == null ? 0 : total;
+        int pages = Math.max(1, (int) Math.ceil(count / 25.0));
+        int page = Math.max(1, Math.min(requestedPage, pages));
+        args.add((page - 1) * 25); args.add(25);
+        List<ReservationRow> rows = jdbc.query("SELECT r.RESERVATION_ID,c.FULL_NAME,c.PHONE,r.ARRIVAL_TIME,r.NUMBER_OF_PEOPLE,"
+                        + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) FROM RESERVATION_TABLES rt JOIN RESTAURANT_TABLES t ON t.TABLE_ID=rt.TABLE_ID WHERE rt.RESERVATION_ID=r.RESERVATION_ID) TABLES,r.STATUS"
+                        + from + where + " ORDER BY r.ARRIVAL_TIME DESC,r.RESERVATION_ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                (rs, n) -> new ReservationRow(rs.getLong(1), rs.getString(2), rs.getString(3),
+                        rs.getTimestamp(4).toLocalDateTime(), rs.getInt(5), rs.getString(6), rs.getString(7)), args.toArray());
+        return new ReservationPage(rows, page, pages, count);
     }
 
     public ReservationForm find(long id) {
@@ -112,7 +138,7 @@ public class ReservationService {
         String placeholders = form.getTableIds().stream().map(value -> "?").collect(Collectors.joining(","));
         List<Object> tableArgs = form.getTableIds().stream().map(id -> (Object) id).toList();
         List<Map<String, Object>> selected = jdbc.queryForList(
-                "SELECT TABLE_ID, CAPACITY, OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID IN (" + placeholders + ") ORDER BY TABLE_ID FOR UPDATE", tableArgs.toArray());
+                "SELECT TABLE_ID, TABLE_NUMBER, CAPACITY, OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID IN (" + placeholders + ") ORDER BY TABLE_ID FOR UPDATE", tableArgs.toArray());
         if (selected.size() != form.getTableIds().size() || selected.stream().anyMatch(row -> !"ACTIVE".equals(row.get("OPERATIONAL_STATUS"))))
             throw new ReservationConflictException("Một số bàn không còn hoạt động.");
         int capacity = selected.stream().mapToInt(row -> ((Number) row.get("CAPACITY")).intValue()).sum();
@@ -130,11 +156,16 @@ public class ReservationService {
                     : jdbc.queryForObject(collisionSql + " AND r.RESERVATION_ID <> ?", Long.class,
                             tableId, Timestamp.valueOf(form.getExpectedEndTime()), Timestamp.valueOf(form.getArrivalTime()), excludedId);
             if (conflicts != null && conflicts > 0)
-                throw new ReservationConflictException("Bàn " + tableId + " đã có đặt chỗ trong khoảng thời gian này.");
+                throw new ReservationConflictException("Bàn " + tableNumber(selected, tableId) + " đã có đặt chỗ trong khoảng thời gian này. Vui lòng chọn bàn hoặc giờ khác.");
             Long activeSessions = jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st JOIN SERVICE_SESSIONS s ON s.SESSION_ID=st.SESSION_ID "
                     + "WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE'", Long.class, tableId);
             if (activeSessions != null && activeSessions > 0)
-                throw new ReservationConflictException("Bàn " + tableId + " đang phục vụ.");
+                throw new ReservationConflictException("Bàn " + tableNumber(selected, tableId) + " đang phục vụ. Vui lòng chọn bàn khác.");
         }
+    }
+
+    private static int tableNumber(List<Map<String, Object>> rows, Long id) {
+        return rows.stream().filter(row -> ((Number) row.get("TABLE_ID")).longValue() == id)
+                .map(row -> ((Number) row.get("TABLE_NUMBER")).intValue()).findFirst().orElse(id.intValue());
     }
 }

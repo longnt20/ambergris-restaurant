@@ -21,7 +21,7 @@ public class ReservationForm {
     @Min(value = 1, message = "Số khách phải lớn hơn 0.")
     private int numberOfPeople = 2;
     private List<Long> tableIds = new ArrayList<>();
-    @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự.")
+    @Size(max = 500, message = "Ghi chú tối đa 500 ký tự.")
     private String note;
 
     public Long getCustomerId() { return customerId; }

@@ -69,6 +69,10 @@ class OrderOracleIntegrationTests {
             assertEquals("CONFIRMED", jdbc.queryForObject("SELECT STATUS FROM ORDERS WHERE ORDER_ID=?", String.class, first));
             assertEquals(0, jdbc.queryForObject("SELECT UNIT_PRICE FROM ORDER_ITEMS WHERE ORDER_ID=? AND ITEM_ID=?",
                     BigDecimal.class, first, kgId).compareTo(new BigDecimal("2850000.00")));
+            menuItems.setActive(kgId, false);
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM ORDER_ITEMS WHERE ORDER_ID=? AND ITEM_ID=?", Long.class, first, kgId));
+            assertTrue(menuItems.list(kg.getItemName(), categoryId, "INACTIVE", 1).rows().stream().anyMatch(row -> row.id() == kgId));
+            menuItems.setActive(kgId, true);
             assertEquals("KG", jdbc.queryForObject("SELECT UNIT_NAME FROM ORDER_ITEMS WHERE ORDER_ID=? AND ITEM_ID=?", String.class, first, kgId));
             assertEquals(kg.getItemName(), jdbc.queryForObject("SELECT ITEM_NAME_SNAPSHOT FROM ORDER_ITEMS WHERE ORDER_ID=? AND ITEM_ID=?",
                     String.class, first, kgId));
