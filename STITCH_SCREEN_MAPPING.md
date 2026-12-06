@@ -11,7 +11,7 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | Sơ đồ bàn ăn | `node_10667778521497210381` | M04 | `/tables`, `tables/index` | Oracle-backed read only |
 | Quản lý đặt bàn | `node_1674670138279343277` | M07 | `/reservations`, `module/list` and `reservations/form`; `/sessions/new?reservationId={id}` | Working CRUD/confirm/cancel and check-in from confirmed booking; date/status filters pending |
 | Phiên phục vụ | `node_15091178873248009190` | M08 | `/sessions`, `sessions/index`; `/sessions/new`, `sessions/form`; `/sessions/{id}`, `sessions/detail` | Walk-in/check-in, live cards, detail and paid-bill close implemented; Chrome preview at 1280/768/390 reviewed, live-user QA pending |
-| Gọi món POS | `node_6727670785031772892` | M09 | `/orders`, `module/list` | Read only |
+| Gọi món POS | `node_6727670785031772892` | M09 | `/sessions/{id}/orders`, `orders/pos`; `/orders` list | Session POS and order writes implemented; Chrome preview at 1280 px reviewed, live-user QA pending |
 | Hóa đơn và thanh toán | `node_14056122119732982485` | M10 | `/bills`, `module/list` | Read only |
 | Danh mục món ăn | `node_598049850732370965` | M01 | `/categories`, `module/list` and `categories/form` | Working CRUD |
 | Thực đơn | `node_3278575520841748580` | M02 | `/menu-items`, `module/list` and `menu/form` | Working CRUD |
@@ -24,7 +24,7 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 | 500 | `node_12596020417047108492` | M00 | `error/500` | Existing |
 | Trang chủ mobile | `node_6203576949494714592` | P2 | None | Responsive public variant, deferred |
 | Sơ đồ bàn ăn mobile | `node_2878489613187758013` | M04 | `/tables` | Responsive variant |
-| Gọi món POS mobile | `node_5564532301752116529` | M09 | Missing session POS route | Responsive variant, backend missing |
+| Gọi món POS mobile | `node_5564532301752116529` | M09 | `/sessions/{id}/orders`, `orders/pos` | Responsive variant reviewed at 390 px in Chrome preview, live-user QA pending |
 | Hóa đơn và thanh toán mobile | `node_6246903110086790203` | M10 | `/bills` list only | Responsive variant, backend missing |
 
 Stitch also contains an `Ambergris — Design System` canvas asset, not counted among the 22 screens. Its manifest names Badge, Button, Card, Input Field and Table. Other reusable UI patterns in the HTML include shell, page header, filters, pagination, confirmation, empty/error states, KPI and chart cards. No Profile or Settings screen appears in the Stitch project.

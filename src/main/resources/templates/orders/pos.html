@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('orders')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page pos-page" id="main" th:attr="data-session-id=${sessionId}">
+      <div class="page-header"><div><a th:href="@{/sessions/{id}(id=${sessionId})}">← Phiên phục vụ</a><h1>Gọi món</h1><p th:text="'Phiên #SS-' + ${sessionId} + ' · Bàn ' + ${pos.session.get('TABLE_NAMES') ?: '—'} + ' · ' + ${pos.session.get('NUMBER_OF_PEOPLE')} + ' khách'">Thông tin phiên</p></div></div>
+      <div class="notice" th:if="${successMessage}" id="pos-success" th:text="${successMessage}"></div>
+      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+      <div class="notice notice-warning" th:if="${!pos.canSubmit and pos.session.get('STATUS') != 'ACTIVE'}">Phiên đã đóng. Bạn chỉ có thể xem lịch sử gọi món.</div>
+      <div class="notice notice-warning" th:if="${!pos.canSubmit and pos.session.get('BILL_STATUS') != null and pos.session.get('BILL_STATUS') != 'DRAFT'}">Hóa đơn đã chốt. Không thể gọi thêm món.</div>
+      <div class="pos-workspace">
+        <section class="pos-menu" aria-label="Thực đơn còn bán">
+          <div class="card card-body pos-filter-card">
+            <form class="pos-search" method="get" th:action="@{/sessions/{id}/orders(id=${sessionId})}"><label class="visually-hidden" for="pos-search">Tìm món ăn</label><input id="pos-search" name="q" type="search" th:value="${q}" placeholder="Tìm nhanh tên món hải sản..."><input type="hidden" name="categoryId" th:if="${categoryId != null}" th:value="${categoryId}"><button class="btn btn-outline" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Tìm</button></form>
+            <nav class="pos-categories" aria-label="Loại món"><a th:classappend="${categoryId == null} ? ' is-active'" th:href="@{/sessions/{id}/orders(id=${sessionId},q=${q})}">Tất cả</a><a th:each="category : ${pos.categories}" th:classappend="${categoryId == category.id} ? ' is-active'" th:href="@{/sessions/{id}/orders(id=${sessionId},q=${q},categoryId=${category.id})}" th:text="${category.name}">Loại món</a></nav>
+          </div>
+          <div class="pos-menu-grid" th:if="${!pos.menu.isEmpty()}">
+            <article class="card card-body pos-menu-card" th:each="item : ${pos.menu}">
+              <div><div class="pos-menu-meta"><span th:text="'Đơn vị: ' + (${#messages.msgOrNull('value.' + item.unit) ?: item.unit})">Đơn vị</span><span class="badge" data-tone="success">Sẵn sàng</span></div><h2 th:text="${item.name}">Tên món</h2><p th:if="${item.description}" th:text="${item.description}">Mô tả món</p><strong class="pos-mobile-price" th:text="${item.priceText} + ' / ' + (${#messages.msgOrNull('value.' + item.unit) ?: item.unit})">Giá</strong></div>
+              <div class="pos-menu-bottom"><strong th:text="${item.priceText}">Giá</strong><button type="button" class="btn btn-primary pos-add" th:disabled="${!pos.canSubmit}" th:attr="data-item-id=${item.id},data-item-name=${item.name},data-price=${item.price},data-unit=${item.unit},aria-label=${'Thêm ' + item.name}"><i class="bi bi-plus-lg" aria-hidden="true"></i><span>Thêm món</span></button></div>
+            </article>
+          </div>
+          <div class="card empty" th:if="${pos.menu.isEmpty()}"><i class="bi bi-basket" aria-hidden="true"></i><strong>Không có món phù hợp</strong><span>Thử từ khóa hoặc loại món khác.</span></div>
+        </section>
+        <aside class="card pos-side" aria-label="Phiếu gọi món của phiên">
+          <div class="pos-side-header"><div><h2 th:text="'Phiếu gọi món · Bàn ' + (${pos.session.get('TABLE_NAMES') ?: '—'})">Phiếu gọi món</h2><p th:text="'Phiên #SS-' + ${sessionId} + ' · ' + ${pos.session.get('NUMBER_OF_PEOPLE')} + ' khách · Phụ trách: ' + ${pos.session.get('EMPLOYEE_NAME')}">Phiên</p></div><span class="pos-round-label" th:text="'Đợt #' + ${pos.rounds.size() + 1}">Đợt</span></div>
+          <form id="pos-order-form" th:object="${form}" th:action="@{/sessions/{id}/orders(id=${sessionId})}" method="post">
+            <input type="hidden" name="q" th:value="${q}"><input type="hidden" name="categoryId" th:if="${categoryId != null}" th:value="${categoryId}">
+            <div class="notice notice-warning pos-form-error" th:each="error : ${#fields.allErrors()}" th:text="${error}">Vui lòng kiểm tra phiếu gọi món.</div>
+            <div id="pos-cart-lines" class="pos-cart-lines" aria-live="polite"><p class="pos-cart-empty">Chọn món từ thực đơn để bắt đầu đợt gọi mới.</p></div>
+            <div class="pos-prior"><span>Đã gửi bếp trước đó</span><strong th:text="${pos.previousTotalText}">0 ₫</strong></div>
+            <div class="pos-cart-footer"><div class="pos-total"><span>Tạm tính đợt này (tham khảo)</span><strong id="pos-total">0 ₫</strong></div><div class="field"><label for="order-note">Ghi chú cho bếp</label><textarea id="order-note" th:field="*{note}" rows="2" maxlength="500" placeholder="Ví dụ: phục vụ món nóng trước"></textarea></div><div class="pos-cart-actions"><a class="btn btn-outline" th:href="@{/sessions/{id}(id=${sessionId})}">Về phiên</a><button class="btn btn-primary" id="pos-submit" type="submit" th:disabled="${!pos.canSubmit}"><i class="bi bi-send" aria-hidden="true"></i>Gửi bếp</button></div><p class="pos-cart-hint">Giá và đơn vị được xác nhận lại từ Oracle khi gửi.</p></div>
+          </form>
+          <section class="pos-rounds" aria-label="Các lượt đã gửi"><h3>Đã gửi bếp</h3><p th:if="${pos.rounds.isEmpty()}">Chưa có lượt gọi món.</p><article class="pos-round" th:each="round : ${pos.rounds}"><div class="pos-round-top"><div><strong th:text="'Đợt #' + ${round.id}">Đợt</strong><small th:text="${round.time}">Thời gian</small></div><span class="badge" th:text="${#messages.msgOrNull('value.' + round.status) ?: round.status}">Trạng thái</span></div><p th:if="${round.note}" th:text="${round.note}">Ghi chú</p><ul class="pos-round-items"><li th:each="line : ${round.items}"><div><strong th:text="${line.name}">Món</strong><small th:text="${line.quantity} + ' ' + (${#messages.msgOrNull('value.' + line.unit) ?: line.unit}) + ' · ' + ${line.totalText}">Số lượng</small><small th:if="${line.note}" th:text="${line.note}">Ghi chú</small></div><div class="pos-item-status"><span th:text="${#messages.msgOrNull('value.' + line.status) ?: line.status}">Trạng thái</span><form th:if="${pos.canKitchen and line.status == 'WAITING'}" th:action="@{/sessions/{sid}/orders/{oid}/items/{iid}/status(sid=${sessionId},oid=${round.id},iid=${line.id})}" method="post"><input type="hidden" name="target" value="PREPARING"><button type="submit">Bắt đầu chế biến</button></form><form th:if="${pos.canKitchen and line.status == 'PREPARING'}" th:action="@{/sessions/{sid}/orders/{oid}/items/{iid}/status(sid=${sessionId},oid=${round.id},iid=${line.id})}" method="post"><input type="hidden" name="target" value="READY"><button type="submit">Món đã sẵn sàng</button></form><form th:if="${pos.canServe and line.status == 'READY'}" th:action="@{/sessions/{sid}/orders/{oid}/items/{iid}/status(sid=${sessionId},oid=${round.id},iid=${line.id})}" method="post"><input type="hidden" name="target" value="SERVED"><button type="submit">Đã phục vụ</button></form><form th:if="${pos.canServe and line.status == 'WAITING'}" th:action="@{/sessions/{sid}/orders/{oid}/items/{iid}/status(sid=${sessionId},oid=${round.id},iid=${line.id})}" method="post" data-confirm="Hủy món đang chờ bếp?"><input type="hidden" name="target" value="CANCELLED"><button type="submit" class="pos-danger">Hủy món</button></form></div></li></ul><div class="pos-round-bottom"><strong th:text="${round.totalText}">Tổng</strong><form th:if="${pos.canServe and round.cancelable}" th:action="@{/sessions/{sid}/orders/{oid}/cancel(sid=${sessionId},oid=${round.id})}" method="post" data-confirm="Hủy toàn bộ lượt gọi món này?"><button type="submit" class="pos-danger">Hủy lượt</button></form></div></article></section>
+        </aside>
+      </div>
+      <div class="pos-mobile-checkout" th:if="${pos.canSubmit}"><div><small>Tạm tính đợt này</small><strong id="pos-mobile-total">0 ₫</strong></div><button class="btn btn-primary" id="pos-mobile-submit" type="submit" form="pos-order-form" disabled><i class="bi bi-send" aria-hidden="true"></i>Gửi bếp</button></div>
+      <noscript><div class="notice notice-warning">Cần bật JavaScript để chọn món và tạo phiếu gọi món.</div></noscript>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div><script th:src="@{/js/app.js}"></script><script th:src="@{/js/pos.js}"></script>
+</body></html>

@@ -16,7 +16,8 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 | M05 | Danh sách, tìm kiếm, thêm/sửa/kích hoạt/ngừng khách; kiểm tra liên hệ trùng | Hiển thị điểm tích lũy nếu schema có dữ liệu; nghiệm thu chọn khách mới khi đặt bàn |
 | M07 | Tạo/sửa/xác nhận/hủy đặt bàn, chọn nhiều bàn, kiểm tra sức chứa và trùng giờ trong transaction; nhận khách từ đặt bàn đã xác nhận | Lọc theo ngày/trạng thái; nghiệm thu trực quan và bằng tài khoản demo |
 | M08 | Mở phiên vãng lai/đặt bàn, khóa và kiểm tra bàn, trang chi tiết, đóng phiên khi hóa đơn đã trả đủ | Nghiệm thu trực quan và toàn luồng người dùng sau khi hoàn thành M09/M10 |
-| M09–M10 | Trang danh sách chỉ đọc cho order và hóa đơn | POS, lập hóa đơn, ghi thanh toán |
+| M09 | POS theo phiên, tìm món/loại món, gửi nhiều đợt, snapshot giá Oracle, trạng thái món và hủy lượt | Nghiệm thu thao tác thật bằng tài khoản demo sau khi đặt lại BCrypt |
+| M10 | Trang danh sách hóa đơn chỉ đọc | Lập hóa đơn, ghi thanh toán và in |
 | M11 | Dashboard, báo cáo Oracle và Chart.js | Đối chiếu SQL, quyền xem chỉ số và giao diện Stitch trong trình duyệt |
 | M12 | Test MVC/bảo mật và một số test tích hợp Oracle có điều kiện | Test xuyên suốt phiên → order → payment; tài liệu/bằng chứng demo và backup |
 
@@ -41,12 +42,15 @@ Tài liệu này đối chiếu [kế hoạch module](AMBERGRIS_MODULES.md), [k�
 
 ### 3. M09 — Gọi món POS
 
-- [ ] Tạo trang POS theo phiên ở `/sessions/{id}/orders` bằng dữ liệu món còn bán từ Oracle; có tìm kiếm và chọn loại món.
-- [ ] Nhập số lượng theo suất hoặc kg thập phân, ghi chú và gọi thêm nhiều lần.
-- [ ] Trong một transaction, ghi `ORDERS` và `ORDER_ITEMS`; lấy tên/giá/đơn vị từ DB để lưu snapshot, không nhận giá từ trình duyệt.
-- [ ] Tính bằng `BigDecimal`; ngăn gọi món khi phiên đã đóng hoặc hóa đơn đã chốt.
-- [ ] Thực hiện trạng thái món/order theo CHECK của DB; chỉ cho hủy khi trạng thái cho phép.
-- [ ] Test giá snapshot khi giá thực đơn đổi, số lượng không hợp lệ, order bị lỗi chi tiết và rollback toàn bộ.
+**Cập nhật 06/12/2026:** Đã triển khai POS theo hai màn hình Stitch desktop/mobile. Bài kiểm tra Oracle đã ghi và dọn dữ liệu tạm, xác nhận giá snapshot, kg thập phân, nhiều lượt, trạng thái, hủy, món ngừng bán, phiên đóng/hóa đơn đã chốt và rollback. Ảnh Thymeleaf preview trong Chrome ở 1280/768/390 px cùng thao tác thêm món nằm trong `target/visual-qa/`. Chưa nghiệm thu đăng nhập và thao tác thật bằng các tài khoản demo sau khi đặt lại BCrypt; M10 vẫn chưa có.
+
+- [x] Tạo trang POS theo phiên ở `/sessions/{id}/orders` bằng dữ liệu món còn bán từ Oracle; có tìm kiếm và chọn loại món.
+- [x] Nhập số lượng theo suất hoặc kg thập phân, ghi chú và gọi thêm nhiều lần.
+- [x] Trong một transaction, ghi `ORDERS` và `ORDER_ITEMS`; lấy tên/giá/đơn vị từ DB để lưu snapshot, không nhận giá từ trình duyệt.
+- [x] Tính bằng `BigDecimal`; ngăn gọi món khi phiên đã đóng hoặc hóa đơn đã chốt.
+- [x] Thực hiện trạng thái món/order theo CHECK của DB; chỉ cho hủy khi trạng thái cho phép.
+- [x] Test giá snapshot khi giá thực đơn đổi, số lượng không hợp lệ, order bị lỗi chi tiết và rollback toàn bộ.
+- [ ] Nghiệm thu thao tác POS trên ứng dụng chạy thật bằng tài khoản demo đã đặt lại BCrypt; kiểm tra vai trò WAITER/MANAGER/KITCHEN và responsive trong phiên thực.
 
 ### 4. M10 — Hóa đơn, thanh toán và đóng phiên
 

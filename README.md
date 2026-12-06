@@ -11,7 +11,7 @@
 
 ## Đặt lại mật khẩu đăng nhập lần đầu
 
-Các tài khoản mẫu trong Oracle chưa có hash BCrypt. Trên máy quản trị đã cấu hình DB_PASSWORD, chạy .\reset-account-password.ps1. Nhập tên tài khoản đang hoạt động (ví dụ admin01 trong schema hiện tại), sau đó nhập mật khẩu mới dài 12–128 ký tự hai lần theo lời nhắc. Mật khẩu được nhập ở chế độ ẩn và chỉ hash BCrypt được lưu vào APP_USERS. Sau khi lệnh hoàn tất, chạy .\run-local.ps1 rồi đăng nhập bằng tài khoản và mật khẩu mới.
+Audit ngày 06/12/2026 xác nhận `admin01` có hash BCrypt đúng dạng; `manager01`, `waiter01` và `cashier01` cần đặt lại trước demo. Trên máy quản trị đã cấu hình DB_PASSWORD, chạy .\reset-account-password.ps1 cho từng tài khoản cần dùng. Nhập mật khẩu mới dài 12–128 ký tự hai lần theo lời nhắc. Mật khẩu được nhập ở chế độ ẩn và chỉ hash BCrypt được lưu vào APP_USERS. Sau khi lệnh hoàn tất, chạy .\run-local.ps1 rồi đăng nhập bằng tài khoản và mật khẩu mới.
 
 Lệnh này chỉ cập nhật tài khoản được chọn khi người quản trị chủ động chạy script; không có endpoint HTTP để đặt lại mật khẩu. Các bài kiểm tra tích hợp dùng transaction rollback và không thay đổi mật khẩu tài khoản thật.
 
@@ -23,21 +23,23 @@ Lệnh này chỉ cập nhật tài khoản được chọn khi người quản 
 - Danh mục món, món ăn và khách hàng: thêm, sửa, kích hoạt, ngừng hoạt động với xác thực dữ liệu và ràng buộc quyền tại backend.
 - Đặt bàn: thêm, sửa, xác nhận, hủy; chọn nhiều bàn, kiểm tra sức chứa, bàn đang phục vụ và khoảng thời gian trùng trong transaction. Chỉ đặt bàn đang chờ hoặc đã xác nhận mới có thể sửa.
 - Sơ đồ bàn phân biệt bàn trống, đang phục vụ, có đặt chỗ hiện tại và bàn ngừng sử dụng theo dữ liệu Oracle. Có thể mở biểu mẫu đặt bàn từ thẻ bàn.
+- Phiên phục vụ: nhận khách vãng lai hoặc từ đặt bàn đã xác nhận, khóa bàn để tránh chiếm trùng, xem chi tiết và đóng phiên sau khi hóa đơn đã thanh toán đủ.
+- Gọi món POS theo phiên: lọc thực đơn còn bán, nhập số lượng theo suất hoặc kg, ghi chú và gửi nhiều đợt. Server lấy giá/tên/đơn vị trực tiếp từ Oracle, lưu snapshot trong transaction, kiểm soát trạng thái món và hủy lượt chưa chế biến.
 - Báo cáo theo khoảng ngày: doanh thu từ các khoản thanh toán SUCCESS, số hóa đơn duy nhất, số giao dịch, trung bình đã thu trên mỗi hóa đơn, món bán chạy và biểu đồ Chart.js. Chart.js và Bootstrap 5 được lưu cục bộ cùng giấy phép.
 - Giao diện responsive có sidebar, header, biểu mẫu, thông báo, trạng thái rỗng và trang lỗi. Bootstrap Icons được lưu cục bộ cùng giấy phép. Hình trang đăng nhập là minh họa được tạo riêng cho dự án.
 
 ## Chưa hoàn thiện
 
-Các trang phiên phục vụ, gọi món và hóa đơn đang ở mức xem dữ liệu. Chưa có CRUD bàn/nhân viên/tài khoản, nhận khách thành phiên, POS, lập hóa đơn, ghi thanh toán và quy trình đăng ký tài khoản. Không có thao tác ghi giả trên những trang này.
+Hóa đơn và thanh toán vẫn chỉ xem dữ liệu; chưa có lập hóa đơn, ghi thanh toán hoặc in hóa đơn. Chưa có CRUD bàn/nhân viên/tài khoản và quy trình đăng ký tài khoản. Các màn hình phiên phục vụ và POS cần được nghiệm thu trực tiếp bằng tài khoản demo sau khi đặt lại BCrypt.
 
 Kết nối JDBC đến Oracle hoạt động khi tiến trình Java nhận DB_PASSWORD từ biến môi trường User. Các service đọc dữ liệu, CRUD danh mục/món/khách hàng và đặt bàn đã được kiểm tra trên database thật bằng transaction rollback. Nếu vẫn gặp ORA-01017 trong IDE hoặc terminal cũ, hãy khởi động lại tiến trình sau khi nạp biến môi trường.
 
-Kiểm tra tổng hợp trên schema cho thấy các giá trị PASSWORD_HASH hiện dài 18–20 ký tự và không có hash BCrypt. Backend cố ý chỉ chấp nhận BCrypt. Hãy dùng reset-account-password.ps1 để đặt lại mật khẩu tài khoản cần dùng; không gửi mật khẩu qua chat hoặc lưu dạng rõ trong repository. Dự án không sửa schema Oracle.
+Backend chỉ chấp nhận BCrypt. Hãy dùng reset-account-password.ps1 cho tài khoản demo chưa đạt, chạy lại audit trong ORACLE_SCHEMA_AUDIT.md và thử đăng nhập thật; không gửi mật khẩu qua chat hoặc lưu dạng rõ trong repository. Dự án không sửa schema Oracle.
 
 ## Kiểm tra
 
 Chạy .\mvnw.cmd test cho bộ kiểm tra không phụ thuộc Oracle. Bộ kiểm tra gồm render trang, phân quyền, CSRF và cấu hình xác thực.
 
-Để chạy tích hợp Oracle trong terminal hiện tại, trước hết nạp biến User bằng $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User'), sau đó chạy .\mvnw.cmd '-Dtest=OracleIntegrationTests,SessionConcurrencyOracleTests' '-Dambergris.oracle.it=true' test. Các bài kiểm tra ghi trong `OracleIntegrationTests` chạy trong transaction và được rollback; bài kiểm tra đồng thời tạo bàn/phiên tạm rồi xóa đúng các bản ghi đó. Oracle vẫn có thể tăng bộ đếm identity. Bài kiểm tra đăng nhập dùng hash BCrypt tạm và được rollback. POS và thanh toán chưa triển khai nên chưa có bài kiểm tra nghiệp vụ cho các luồng này.
+Để chạy tích hợp Oracle trong terminal hiện tại, trước hết nạp biến User bằng $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable('DB_PASSWORD', 'User'), sau đó chạy .\mvnw.cmd '-Dtest=OracleIntegrationTests,SessionConcurrencyOracleTests,OrderOracleIntegrationTests' '-Dambergris.oracle.it=true' test. Các bài kiểm tra ghi trong `OracleIntegrationTests` chạy trong transaction và được rollback; bài kiểm tra đồng thời và bài POS tạo dữ liệu tạm rồi xóa đúng các bản ghi đó. Oracle vẫn có thể tăng bộ đếm identity. Bài kiểm tra đăng nhập dùng hash BCrypt tạm và được rollback. Luồng thanh toán sẽ được kiểm tra khi triển khai M10.
 
 Chi tiết phân hệ và các yêu cầu còn lại nằm trong AMBERGRIS_MODULES.md và TASTE_SKILL.md.

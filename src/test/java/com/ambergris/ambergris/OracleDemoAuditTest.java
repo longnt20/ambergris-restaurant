@@ -23,6 +23,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 class OracleDemoAuditTest {
     private static final List<String> TABLES = List.of(
             "RESERVATIONS", "RESERVATION_TABLES", "RESTAURANT_TABLES", "EMPLOYEES", "APP_USERS",
+            "MENU_CATEGORIES", "MENU_ITEMS",
             "SERVICE_SESSIONS", "SESSION_TABLES", "ORDERS", "ORDER_ITEMS", "BILLS", "PAYMENTS");
 
     @Autowired DataSource dataSource;

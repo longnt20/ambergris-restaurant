@@ -21,6 +21,7 @@ import com.ambergris.ambergris.service.CategoryService;
 import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.SessionService;
+import com.ambergris.ambergris.service.OrderService;
 import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
@@ -43,6 +44,7 @@ class AdminPagesTests {
     @MockitoBean MenuItemService items;
     @MockitoBean ReservationService reservations;
     @MockitoBean SessionService sessions;
+    @MockitoBean OrderService orders;
     @MockitoBean TableStatusService tableStatus;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
@@ -197,6 +199,42 @@ class AdminPagesTests {
                 List.of(), List.of(), List.of(Map.of("BILL_ID", 9L, "STATUS", "ISSUED", "PAYMENT_STATUS", "PAID"))));
         mvc.perform(get("/sessions/7").with(user("waiter").roles("WAITER")))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("action=\"/sessions/7/close\"")));
+    }
+
+    @Test
+    void waiterPosRendersRealMenuShapeAndSubmittedRounds() throws Exception {
+        var line = new OrderService.OrderedLine(31L, "Tôm hùm", new BigDecimal("1.800"),
+                new BigDecimal("2850000"), "KG", null, "WAITING", new BigDecimal("5130000.00"));
+        var view = new OrderService.View(Map.of("SESSION_ID", 7L, "STATUS", "ACTIVE", "EMPLOYEE_ID", 3L,
+                "NUMBER_OF_PEOPLE", 4, "EMPLOYEE_NAME", "Lan", "TABLE_NAMES", "02"),
+                List.of(new OrderService.CategoryOption(2L, "Hải sản")),
+                List.of(new OrderService.MenuOption(5L, 2L, "Tôm hùm", "Tươi sống", new BigDecimal("2850000"), "KG")),
+                List.of(new OrderService.Round(10L, "06/12/2026 18:00", "CONFIRMED", null,
+                        List.of(line), new BigDecimal("5130000.00"), true)),
+                new BigDecimal("5130000.00"), true, false, true);
+        when(orders.view(eq(7L), eq(""), eq(null), any())).thenReturn(view);
+        mvc.perform(get("/sessions/7/orders").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tôm hùm")))
+                .andExpect(content().string(containsString("5.130.000")))
+                .andExpect(content().string(containsString("Gửi bếp")));
+    }
+
+    @Test
+    void orderWritesRequireRoleAndCsrf() throws Exception {
+        mvc.perform(post("/sessions/7/orders").with(user("cashier").roles("CASHIER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/sessions/7/orders").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        when(orders.submit(eq(7L), any(), any())).thenReturn(new OrderService.PlacedOrder(10L, BigDecimal.TEN));
+        mvc.perform(post("/sessions/7/orders").with(user("waiter").roles("WAITER")).with(csrf())
+                .param("items[0].itemId", "5").param("items[0].quantity", "1.8"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/sessions/7/orders/10/items/31/status").with(user("kitchen").roles("KITCHEN"))
+                .with(csrf()).param("target", "PREPARING"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/sessions/7/orders/10/cancel").with(user("kitchen").roles("KITCHEN")).with(csrf()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
