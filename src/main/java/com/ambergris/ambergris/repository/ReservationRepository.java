@@ -58,17 +58,18 @@ public class ReservationRepository {
         return jdbc.queryForList("SELECT TABLE_ID FROM RESERVATION_TABLES WHERE RESERVATION_ID = ?", Long.class, reservationId);
     }
 
-    public Long create(long customerId, LocalDateTime arrival, LocalDateTime end, int people, String note) {
+    public Long create(long customerId, LocalDateTime arrival, LocalDateTime end, int people, String note, String status) {
         GeneratedKeyHolder key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO RESERVATIONS (CUSTOMER_ID, ARRIVAL_TIME, EXPECTED_END_TIME, NUMBER_OF_PEOPLE, STATUS, NOTE) VALUES (?, ?, ?, ?, 'PENDING', ?)",
+                    "INSERT INTO RESERVATIONS (CUSTOMER_ID, ARRIVAL_TIME, EXPECTED_END_TIME, NUMBER_OF_PEOPLE, STATUS, NOTE) VALUES (?, ?, ?, ?, ?, ?)",
                     new String[]{"RESERVATION_ID"});
             statement.setLong(1, customerId);
             statement.setTimestamp(2, Timestamp.valueOf(arrival));
             statement.setTimestamp(3, Timestamp.valueOf(end));
             statement.setInt(4, people);
-            statement.setString(5, note);
+            statement.setString(5, status);
+            statement.setString(6, note);
             return statement;
         }, key);
         Number id = key.getKey();

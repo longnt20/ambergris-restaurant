@@ -99,6 +99,30 @@
     });
     syncMode();
   }
+  const menuImageInput = document.querySelector('#image-file');
+  const menuImagePreview = document.querySelector('[data-menu-image-preview]');
+  if (menuImageInput && menuImagePreview) {
+    const image = menuImagePreview.querySelector('img');
+    const existingUrl = image?.getAttribute('src');
+    let objectUrl;
+    menuImageInput.addEventListener('change', () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      const file = menuImageInput.files?.[0];
+      if (file && image) {
+        objectUrl = URL.createObjectURL(file);
+        image.src = objectUrl;
+        menuImagePreview.hidden = false;
+        const removeImage = document.querySelector('#removeImage');
+        if (removeImage) removeImage.checked = false;
+      } else if (image && existingUrl) {
+        image.src = existingUrl;
+        menuImagePreview.hidden = false;
+      } else {
+        image?.removeAttribute('src');
+        menuImagePreview.hidden = true;
+      }
+    });
+  }
   document.addEventListener('submit', event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;

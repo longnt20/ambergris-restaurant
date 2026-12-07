@@ -85,9 +85,7 @@ class M12WebFlowOracleTests {
                         .param("numberOfPeople", "2").param("tableIds", String.valueOf(tableId)))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/reservations"));
         long reservationId = requiredId("SELECT RESERVATION_ID FROM RESERVATIONS WHERE CUSTOMER_ID=?", customerId);
-        assertEquals("PENDING", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
-        mvc.perform(post("/reservations/{id}/confirm", reservationId).with(user(admin)).with(csrf()))
-                .andExpect(status().is3xxRedirection());
+        assertEquals("CONFIRMED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
         mvc.perform(get("/sessions/new").param("reservationId", String.valueOf(reservationId)).with(user(admin)))
                 .andExpect(status().isOk());
         mvc.perform(post("/sessions").with(user(admin)).with(csrf())

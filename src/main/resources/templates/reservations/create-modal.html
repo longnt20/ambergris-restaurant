@@ -5,7 +5,7 @@
         aria-labelledby="reservation-dialog-title" th:attr="data-open-on-load=${openReservationModal == true}">
   <div class="reservation-modal-heading">
     <div><h2 id="reservation-dialog-title">Đặt bàn mới</h2>
-      <p>Chọn khách, thời gian và bàn. Hệ thống sẽ kiểm tra sức chứa và lịch trùng khi lưu.</p></div>
+      <p>Chọn khách, thời gian và bàn. Phiếu do nhân viên tạo được xác nhận ngay sau khi kiểm tra sức chứa và lịch bàn.</p></div>
     <button type="button" class="reservation-modal-close" data-close-reservation aria-label="Đóng form đặt bàn"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
   </div>
   <form id="reservation-create-form" th:object="${form}" th:action="@{/reservations}" method="post" data-prevent-double-submit>
@@ -92,7 +92,7 @@
         <small class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}">Lỗi</small></div>
     </div>
     <div class="reservation-modal-footer"><button class="btn btn-outline" type="button" data-close-reservation>Hủy</button>
-      <button class="btn btn-primary" type="submit">Tạo đặt bàn</button></div>
+      <button class="btn btn-primary" type="submit">Tạo và xác nhận đặt bàn</button></div>
   </form>
 </dialog>
 </body>

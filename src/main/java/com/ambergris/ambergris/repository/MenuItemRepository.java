@@ -11,9 +11,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MenuItemRepository {
     public record CategoryRow(long id, String name, boolean active) {}
-    public record ItemRow(long id, String name, String category, BigDecimal price, String unit,
+    public record ItemRow(long id, String name, String category, String imageUrl, BigDecimal price, String unit,
                           boolean available, boolean active) {}
-    public record ItemDetail(long categoryId, String name, String description, BigDecimal price,
+    public record ItemDetail(long categoryId, String name, String description, String imageUrl, BigDecimal price,
                              String unit, boolean available) {}
 
     private final JdbcTemplate jdbc;
@@ -37,28 +37,28 @@ public class MenuItemRepository {
         List<Object> args = new ArrayList<>(filter.args());
         args.add((page - 1) * 25);
         args.add(25);
-        return jdbc.query("SELECT i.ITEM_ID,i.ITEM_NAME,c.CATEGORY_NAME,i.CURRENT_PRICE,i.SELLING_UNIT,i.IS_AVAILABLE,i.IS_ACTIVE"
+        return jdbc.query("SELECT i.ITEM_ID,i.ITEM_NAME,c.CATEGORY_NAME,i.IMAGE_URL,i.CURRENT_PRICE,i.SELLING_UNIT,i.IS_AVAILABLE,i.IS_ACTIVE"
                         + from() + filter.where() + " ORDER BY i.ITEM_ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
-                (rs, n) -> new ItemRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
-                        rs.getString(5), rs.getInt(6) == 1, rs.getInt(7) == 1), args.toArray());
+                (rs, n) -> new ItemRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBigDecimal(5),
+                        rs.getString(6), rs.getInt(7) == 1, rs.getInt(8) == 1), args.toArray());
     }
 
     public Optional<ItemDetail> find(long id) {
-        return jdbc.query("SELECT CATEGORY_ID, ITEM_NAME, DESCRIPTION, CURRENT_PRICE, SELLING_UNIT, IS_AVAILABLE FROM MENU_ITEMS WHERE ITEM_ID = ?",
-                (rs, n) -> new ItemDetail(rs.getLong(1), rs.getString(2), rs.getString(3),
-                        rs.getBigDecimal(4), rs.getString(5), rs.getInt(6) == 1), id).stream().findFirst();
+        return jdbc.query("SELECT CATEGORY_ID, ITEM_NAME, DESCRIPTION, IMAGE_URL, CURRENT_PRICE, SELLING_UNIT, IS_AVAILABLE FROM MENU_ITEMS WHERE ITEM_ID = ?",
+                (rs, n) -> new ItemDetail(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getBigDecimal(5), rs.getString(6), rs.getInt(7) == 1), id).stream().findFirst();
     }
 
-    public void create(Long categoryId, String name, String description, BigDecimal price,
+    public void create(Long categoryId, String name, String description, String imageUrl, BigDecimal price,
                        String unit, boolean available) {
-        jdbc.update("INSERT INTO MENU_ITEMS (CATEGORY_ID, ITEM_NAME, DESCRIPTION, CURRENT_PRICE, SELLING_UNIT, IS_AVAILABLE) VALUES (?, ?, ?, ?, ?, ?)",
-                categoryId, name, description, price, unit, available ? 1 : 0);
+        jdbc.update("INSERT INTO MENU_ITEMS (CATEGORY_ID, ITEM_NAME, DESCRIPTION, IMAGE_URL, CURRENT_PRICE, SELLING_UNIT, IS_AVAILABLE) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                categoryId, name, description, imageUrl, price, unit, available ? 1 : 0);
     }
 
-    public int update(long id, Long categoryId, String name, String description, BigDecimal price,
+    public int update(long id, Long categoryId, String name, String description, String imageUrl, BigDecimal price,
                       String unit, boolean available) {
-        return jdbc.update("UPDATE MENU_ITEMS SET CATEGORY_ID = ?, ITEM_NAME = ?, DESCRIPTION = ?, CURRENT_PRICE = ?, SELLING_UNIT = ?, IS_AVAILABLE = ?, UPDATED_AT = SYSTIMESTAMP WHERE ITEM_ID = ?",
-                categoryId, name, description, price, unit, available ? 1 : 0, id);
+        return jdbc.update("UPDATE MENU_ITEMS SET CATEGORY_ID = ?, ITEM_NAME = ?, DESCRIPTION = ?, IMAGE_URL = ?, CURRENT_PRICE = ?, SELLING_UNIT = ?, IS_AVAILABLE = ?, UPDATED_AT = SYSTIMESTAMP WHERE ITEM_ID = ?",
+                categoryId, name, description, imageUrl, price, unit, available ? 1 : 0, id);
     }
 
     public int setActive(long id, boolean active) {

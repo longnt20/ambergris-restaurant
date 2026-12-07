@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Base64;
 
 import com.ambergris.ambergris.dto.CategoryForm;
 import com.ambergris.ambergris.dto.CustomerForm;
@@ -55,6 +56,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -173,15 +175,27 @@ class OracleIntegrationTests {
         item.setItemName("IT-Mon-" + marker);
         item.setCurrentPrice(new BigDecimal("125000.00"));
         item.setSellingUnit("PLATE");
+        byte[] image = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xq0AAAAASUVORK5CYII=");
+        item.setImageFile(new MockMultipartFile("imageFile", "first.png", "image/png", image));
         item.setAvailable(true);
         items.create(item);
         long itemId = jdbc.queryForObject("SELECT ITEM_ID FROM MENU_ITEMS WHERE ITEM_NAME=?", Long.class, item.getItemName());
+        String firstImage = jdbc.queryForObject("SELECT IMAGE_URL FROM MENU_ITEMS WHERE ITEM_ID=?", String.class, itemId);
+        assertTrue(firstImage.startsWith("/menu-images/"));
+        assertEquals(firstImage, items.find(itemId).getImageUrl());
         assertTrue(items.list(item.getItemName(), categoryId, "ACTIVE", 1).rows().stream()
                 .anyMatch(row -> row.id() == itemId && row.category().equals(category.getCategoryName())));
         assertThrows(CategoryService.CategoryConflictException.class, () -> categories.setActive(categoryId, false));
         item.setCurrentPrice(new BigDecimal("150000.00"));
+        item.setImageFile(new MockMultipartFile("imageFile", "updated.png", "image/png", image));
         items.update(itemId, item);
         assertEquals(0, items.find(itemId).getCurrentPrice().compareTo(new BigDecimal("150000")));
+        String updatedImage = jdbc.queryForObject("SELECT IMAGE_URL FROM MENU_ITEMS WHERE ITEM_ID=?", String.class, itemId);
+        assertTrue(updatedImage.startsWith("/menu-images/") && !updatedImage.equals(firstImage));
+        item.setImageFile(null);
+        item.setRemoveImage(true);
+        items.update(itemId, item);
+        assertEquals(null, jdbc.queryForObject("SELECT IMAGE_URL FROM MENU_ITEMS WHERE ITEM_ID=?", String.class, itemId));
         items.setActive(itemId, false);
         assertTrue(items.list(item.getItemName(), categoryId, "INACTIVE", 1).rows().stream().anyMatch(row -> row.id() == itemId));
         categories.setActive(categoryId, false);
@@ -269,6 +283,8 @@ class OracleIntegrationTests {
         assertTrue(reservations.list(arrival.toLocalDate(), "CONFIRMED", 1).rows().stream().anyMatch(row -> row.id() == id));
         reservations.changeStatus(id, "CANCELLED");
         assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, id));
+        long staffReservationId = reservations.createConfirmed(form);
+        assertEquals("CONFIRMED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, staffReservationId));
     }
 
     @Test

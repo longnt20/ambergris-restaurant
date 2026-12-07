@@ -42,8 +42,8 @@ public class ReservationController {
                          Model model, RedirectAttributes redirect, Authentication authentication) {
         if (!errors.hasErrors()) {
             try {
-                long id = reservations.create(form);
-                redirect.addFlashAttribute("successMessage", "Đã tạo đặt bàn #" + id + ".");
+                long id = reservations.createConfirmed(form);
+                redirect.addFlashAttribute("successMessage", "Đã tạo và xác nhận đặt bàn #" + id + ".");
                 return "redirect:/reservations";
             } catch (ReservationService.ReservationConflictException ex) {
                 if (ex.field() != null) errors.rejectValue(ex.field(), ex.code(), ex.getMessage());

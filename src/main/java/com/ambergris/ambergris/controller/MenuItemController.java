@@ -2,6 +2,7 @@ package com.ambergris.ambergris.controller;
 
 import com.ambergris.ambergris.dto.MenuItemForm;
 import com.ambergris.ambergris.service.MenuItemService;
+import com.ambergris.ambergris.service.MenuImageStorage;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
@@ -54,10 +55,13 @@ public class MenuItemController {
                 return "redirect:/menu-items";
             } catch (IllegalArgumentException ex) {
                 errors.rejectValue("categoryId", "category", ex.getMessage());
+            } catch (MenuImageStorage.ImageUploadException ex) {
+                errors.rejectValue("imageFile", "image", ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.reject("database", "Dữ liệu món ăn không hợp lệ theo ràng buộc Oracle.");
             }
         }
+        form.setImageUrl(null);
         model.addAttribute("title", "Thêm món ăn");
         return "menu/form";
     }
@@ -80,10 +84,13 @@ public class MenuItemController {
                 return "redirect:/menu-items";
             } catch (IllegalArgumentException ex) {
                 errors.rejectValue("categoryId", "category", ex.getMessage());
+            } catch (MenuImageStorage.ImageUploadException ex) {
+                errors.rejectValue("imageFile", "image", ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.reject("database", "Dữ liệu món ăn không hợp lệ theo ràng buộc Oracle.");
             }
         }
+        form.setImageUrl(items.imageUrl(id));
         model.addAttribute("title", "Sửa món ăn");
         model.addAttribute("itemId", id);
         return "menu/form";

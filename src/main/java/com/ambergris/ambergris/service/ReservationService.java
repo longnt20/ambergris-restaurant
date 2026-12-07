@@ -66,10 +66,19 @@ public class ReservationService {
 
     @Transactional
     public long create(ReservationForm form) {
+        return createWithStatus(form, "PENDING");
+    }
+
+    @Transactional
+    public long createConfirmed(ReservationForm form) {
+        return createWithStatus(form, "CONFIRMED");
+    }
+
+    private long createWithStatus(ReservationForm form, String status) {
         long customerId = resolveCustomer(form);
         validate(form, null, customerId);
         Long id = reservations.create(customerId, form.getArrivalTime(), form.getExpectedEndTime(),
-                form.getNumberOfPeople(), form.getNote());
+                form.getNumberOfPeople(), form.getNote(), status);
         if (id == null) throw new IllegalStateException("Oracle không trả về mã đặt bàn.");
         for (Long tableId : form.getTableIds().stream().distinct().toList()) reservations.addTable(id, tableId);
         return id;

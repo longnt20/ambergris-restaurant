@@ -3,6 +3,7 @@ package com.ambergris.ambergris;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,6 +26,7 @@ import java.util.Map;
 import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.CategoryService;
 import com.ambergris.ambergris.service.MenuItemService;
+import com.ambergris.ambergris.service.MenuImageStorage;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.SessionService;
 import com.ambergris.ambergris.service.OrderService;
@@ -46,6 +49,7 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -56,6 +60,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class AdminPagesTests {
     @Autowired MockMvc mvc;
+    @Autowired MenuImageStorage menuImages;
     @MockitoBean ModuleReadService modules;
     @MockitoBean CategoryService categories;
     @MockitoBean MenuItemService items;
@@ -267,18 +272,62 @@ class AdminPagesTests {
         when(items.categories()).thenReturn(List.of());
         mvc.perform(get("/menu-items/new").with(user("manager").roles("MANAGER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Giá bán")));
+                .andExpect(content().string(containsString("Giá bán")))
+                .andExpect(content().string(containsString("enctype=\"multipart/form-data\"")))
+                .andExpect(content().string(containsString("type=\"file\"")));
+    }
+
+    @Test
+    void managerCanSubmitAnImageFileWithCsrf() throws Exception {
+        MockMultipartFile image = new MockMultipartFile("imageFile", "dish.png", "image/png",
+                new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10});
+        mvc.perform(multipart("/menu-items").file(image).with(user("manager").roles("MANAGER")).with(csrf())
+                        .param("categoryId", "4").param("itemName", "Tôm sú")
+                        .param("currentPrice", "120000").param("sellingUnit", "PLATE"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/menu-items"));
+        verify(items).create(argThat(form -> form.getImageFile() != null
+                && form.getImageFile().getOriginalFilename().equals("dish.png")));
+    }
+
+    @Test
+    void invalidImageReturnsToTheMenuForm() throws Exception {
+        doThrow(new MenuImageStorage.ImageUploadException("Chỉ chấp nhận ảnh JPG, PNG hoặc WebP hợp lệ."))
+                .when(items).create(any());
+        mvc.perform(multipart("/menu-items").file(new MockMultipartFile("imageFile", "fake.png", "image/png", new byte[]{1, 2, 3}))
+                        .with(user("manager").roles("MANAGER")).with(csrf())
+                        .param("categoryId", "4").param("itemName", "Tôm sú")
+                        .param("currentPrice", "120000").param("sellingUnit", "PLATE"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("menu/form"))
+                .andExpect(content().string(containsString("Chỉ chấp nhận ảnh JPG, PNG hoặc WebP hợp lệ.")));
+    }
+
+    @Test
+    void uploadedImagesRequireLogin() throws Exception {
+        byte[] png = new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        String path = menuImages.save(new MockMultipartFile("imageFile", "dish.png", "image/png", png));
+        try {
+            mvc.perform(get(path)).andExpect(status().is3xxRedirection());
+            mvc.perform(get(path).with(user("manager").roles("MANAGER")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(png));
+        } finally {
+            menuImages.deleteOwned(path);
+        }
     }
 
     @Test
     void menuListUsesCategoryAndStatusFilters() throws Exception {
         when(items.categories()).thenReturn(List.of(new MenuItemService.CategoryOption(4L, "Hải sản", true)));
         when(items.list(eq("tôm"), eq(4L), eq("ACTIVE"), eq(1))).thenReturn(new MenuItemService.MenuPage(
-                List.of(new MenuItemService.MenuRow(9L, "Tôm sú", "Hải sản", new BigDecimal("120000"), "PLATE", true, true)), 1, 1, 1));
+                List.of(new MenuItemService.MenuRow(9L, "Tôm sú", "Hải sản", "/menu-images/00000000-0000-0000-0000-000000000001.png", new BigDecimal("120000"), "PLATE", true, true)), 1, 1, 1));
         mvc.perform(get("/menu-items").param("q", "tôm").param("categoryId", "4").param("status", "ACTIVE")
                         .with(user("manager").roles("MANAGER")))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Tôm sú")))
-                .andExpect(content().string(containsString("Hải sản")));
+                .andExpect(content().string(containsString("Hải sản")))
+                .andExpect(content().string(containsString("/menu-images/00000000-0000-0000-0000-000000000001.png")));
     }
 
     @Test
@@ -350,7 +399,7 @@ class AdminPagesTests {
     void newCustomerContactConflictAppearsInsideModal() throws Exception {
         when(reservations.list(eq(null), eq(""), eq(1)))
                 .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
-        when(reservations.create(any())).thenThrow(
+        when(reservations.createConfirmed(any())).thenThrow(
                 new ReservationService.ReservationConflictException("newCustomerPhone", "Số điện thoại đã được sử dụng."));
         mvc.perform(post("/reservations").with(user("waiter").roles("WAITER")).with(csrf())
                         .param("customerMode", "NEW").param("newCustomerName", "Khách thử")
@@ -362,6 +411,20 @@ class AdminPagesTests {
                 .andExpect(view().name("reservations/index"))
                 .andExpect(content().string(containsString("Số điện thoại đã được sử dụng.")))
                 .andExpect(content().string(containsString("data-open-on-load=\"true\"")));
+    }
+
+    @Test
+    void staffReservationIsConfirmedWithoutASecondAction() throws Exception {
+        when(reservations.createConfirmed(any())).thenReturn(42L);
+        mvc.perform(post("/reservations").with(user("waiter").roles("WAITER")).with(csrf())
+                        .param("customerId", "1")
+                        .param("arrivalTime", "2036-01-01T18:00")
+                        .param("expectedEndTime", "2036-01-01T20:00")
+                        .param("numberOfPeople", "2").param("tableIds", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/reservations"));
+        verify(reservations).createConfirmed(any());
+        verify(reservations, never()).create(any());
     }
 
     @Test
