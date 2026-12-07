@@ -40,20 +40,24 @@ public class OracleUserDetailsService implements UserDetailsService {
             String role = string(row.get(roleColumn)).toUpperCase(Locale.ROOT).replaceFirst("^ROLE_", "");
             if (!active(row.get(activeColumn)) || !ROLES.contains(role) || !hash.matches("^\\$2[aby]\\$.{56}$")) throw invalid();
             Object employeeId = row.get(employeeColumn);
-            if (employeeId == null || !employeeActive(employeeId)) throw invalid();
-            return new AccountPrincipal(string(row.get(loginColumn)), hash,
+            String employeeName = employeeId == null ? null : activeEmployeeName(employeeId);
+            if (employeeName == null) throw invalid();
+            String accountName = string(row.get(loginColumn));
+            return new AccountPrincipal(accountName, employeeName.isBlank() ? accountName : employeeName, hash,
                     List.of(new SimpleGrantedAuthority("ROLE_" + role)));
         } catch (DataAccessException | IllegalStateException ex) {
             throw invalid();
         }
     }
 
-    private boolean employeeActive(Object id) {
+    private String activeEmployeeName(Object id) {
         List<String> fields = accounts.employeeColumns();
         String key = required(fields, "EMPLOYEE_ID", "EMP_ID");
         String status = optional(fields, "IS_ACTIVE", "ACTIVE", "STATUS", "EMPLOYMENT_STATUS");
-        List<Map<String, Object>> rows = accounts.employees(key, status, id);
-        return rows.size() == 1 && (status == null || active(rows.get(0).get(status)));
+        String name = optional(fields, "FULL_NAME", "EMPLOYEE_NAME", "NAME");
+        List<Map<String, Object>> rows = accounts.employees(key, status, name, id);
+        if (rows.size() != 1 || (status != null && !active(rows.getFirst().get(status)))) return null;
+        return name == null ? "" : string(rows.getFirst().get(name));
     }
 
     private static String required(List<String> fields, String... candidates) {

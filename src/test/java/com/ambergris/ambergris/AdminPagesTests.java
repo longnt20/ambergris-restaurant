@@ -6,12 +6,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
@@ -30,6 +33,9 @@ import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.TableService;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
+import com.ambergris.ambergris.service.RoleDashboardService;
+import com.ambergris.ambergris.service.AccountPrincipal;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import com.ambergris.ambergris.service.AccountStateService;
 import com.ambergris.ambergris.service.AccountService;
 import com.ambergris.ambergris.service.EmployeeService;
@@ -61,6 +67,7 @@ class AdminPagesTests {
     @MockitoBean TableService tables;
     @MockitoBean ReportService reports;
     @MockitoBean DashboardService dashboardService;
+    @MockitoBean RoleDashboardService roleDashboardService;
     @MockitoBean AccountStateService accountState;
     @MockitoBean AccountService accountService;
     @MockitoBean EmployeeService employees;
@@ -118,7 +125,24 @@ class AdminPagesTests {
     }
 
     @Test
-    void cashierCannotViewRevenue() throws Exception {
+    void employeeNameAppearsInSharedHeaderAndDashboard() throws Exception {
+        var account = new AccountPrincipal("manager01", "Nguyễn Hải Anh", "hash",
+                List.of(new SimpleGrantedAuthority("ROLE_MANAGER")));
+        when(dashboardService.load(any(LocalDate.class))).thenReturn(
+                new DashboardService.Dashboard(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 0, 0, 0,
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null));
+        mvc.perform(get("/dashboard").with(user(account))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Xin chào, Nguyễn Hải Anh")))
+                .andExpect(content().string(containsString("Tài khoản Nguyễn Hải Anh")));
+        mvc.perform(get("/reports").with(user(account))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tài khoản Nguyễn Hải Anh")))
+                .andExpect(content().string(not(containsString("Tài khoản manager01"))));
+    }
+
+    @Test
+    void cashierCannotViewManagementRevenue() throws Exception {
+        when(roleDashboardService.cashier()).thenReturn(new RoleDashboardService.Cashier(
+                BigDecimal.ZERO, 0, 0, BigDecimal.ZERO, 0, List.of(), List.of(), List.of(), List.of(), null));
         when(dashboardService.load(any(LocalDate.class))).thenReturn(
                 new DashboardService.Dashboard(BigDecimal.valueOf(1250000), BigDecimal.valueOf(5000000), 0, 0, 0, 0, 0, 0,
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null));
@@ -127,6 +151,34 @@ class AdminPagesTests {
                 .andExpect(content().string(not(containsString("Doanh thu trong ngày"))));
         mvc.perform(get("/reports").with(user("cashier").roles("CASHIER")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roleDashboardsRenderOperationalWorkWithoutLoadingManagerData() throws Exception {
+        when(roleDashboardService.cashier()).thenReturn(new RoleDashboardService.Cashier(
+                BigDecimal.valueOf(1250000), 2, 1, BigDecimal.valueOf(350000), 0,
+                List.of(Map.of("BILL_ID", 71, "TABLE_NAMES", "Bàn 2", "AMOUNT_DUE", BigDecimal.valueOf(350000))),
+                List.of(), List.of(), List.of(), null));
+        mvc.perform(get("/dashboard").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andExpect(view().name("dashboard/cashier"))
+                .andExpect(content().string(containsString("Thanh toán hôm nay")))
+                .andExpect(content().string(containsString("Bàn 2")))
+                .andExpect(content().string(not(containsString("Doanh thu theo tháng"))));
+
+        when(roleDashboardService.waiter(any())).thenReturn(new RoleDashboardService.Waiter(
+                1, 1, 0, List.of(Map.of("SESSION_ID", 19, "TABLE_NAMES", "Bàn 3",
+                        "NUMBER_OF_PEOPLE", 2, "START_TIME", "18:30")),
+                List.of(Map.of("SESSION_ID", 19, "ITEM_NAME", "Cá nướng", "QUANTITY", 1,
+                        "UNIT_NAME", "phần", "ORDER_TIME", "18:32", "TABLE_NAMES", "Bàn 3")),
+                List.of(), null));
+        mvc.perform(get("/dashboard").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk()).andExpect(view().name("dashboard/waiter"))
+                .andExpect(content().string(containsString("Cá nướng")))
+                .andExpect(content().string(not(containsString("Doanh thu theo tháng"))));
+
+        mvc.perform(get("/dashboard").with(user("cook").roles("KITCHEN")))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/kitchen"));
+        verify(dashboardService, never()).load(any(LocalDate.class));
     }
 
     @Test

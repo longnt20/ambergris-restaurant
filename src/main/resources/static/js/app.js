@@ -26,32 +26,78 @@
   const sidebar = document.querySelector('.sidebar');
   const toggle = document.querySelector('[data-sidebar-toggle]');
   const overlay = document.querySelector('.overlay');
-  if (sidebar && toggle && overlay) {
+  const shell = sidebar?.closest('.app-shell');
+  const appMain = shell?.querySelector('.app-main');
+  if (sidebar && toggle && overlay && shell && appMain) {
     const close = sidebar.querySelector('.drawer-close');
     const media = matchMedia('(max-width:900px)');
+    const storageKey = 'ambergris.sidebar.collapsed';
+    let desktopCollapsed = false;
+    try { desktopCollapsed = localStorage.getItem(storageKey) === 'true'; } catch { /* Storage may be unavailable. */ }
+
+    function updateToggle() {
+      const expanded = media.matches ? sidebar.classList.contains('open') : !desktopCollapsed;
+      const label = media.matches ? (expanded ? 'Đóng menu' : 'Mở menu')
+        : (expanded ? 'Ẩn menu' : 'Hiện menu');
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setAttribute('aria-label', label);
+      toggle.title = label;
+    }
+
     function setDrawer(open, restoreFocus = true) {
       sidebar.classList.toggle('open', open);
       overlay.classList.toggle('open', open);
-      toggle.setAttribute('aria-expanded', String(open));
-      document.querySelector('.app-main').inert = open;
+      sidebar.inert = !open;
+      appMain.inert = open;
       document.body.classList.toggle('drawer-open', open);
+      updateToggle();
       if (open) close.focus();
       else if (restoreFocus) toggle.focus();
     }
-    toggle.addEventListener('click', () => setDrawer(true));
+
+    function setDesktopCollapsed(collapsed) {
+      desktopCollapsed = collapsed;
+      shell.classList.toggle('sidebar-collapsed', collapsed);
+      sidebar.inert = collapsed;
+      updateToggle();
+      try { localStorage.setItem(storageKey, String(collapsed)); } catch { /* Storage may be unavailable. */ }
+    }
+
+    function syncMode() {
+      const focusWasInSidebar = sidebar.contains(document.activeElement);
+      if (media.matches) {
+        shell.classList.remove('sidebar-collapsed');
+        setDrawer(false, false);
+      } else {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
+        document.body.classList.remove('drawer-open');
+        appMain.inert = false;
+        shell.classList.toggle('sidebar-collapsed', desktopCollapsed);
+        sidebar.inert = desktopCollapsed;
+        updateToggle();
+      }
+      if (focusWasInSidebar && (media.matches || desktopCollapsed)) toggle.focus();
+    }
+
+    toggle.addEventListener('click', () => {
+      if (media.matches) setDrawer(!sidebar.classList.contains('open'));
+      else setDesktopCollapsed(!desktopCollapsed);
+    });
     close.addEventListener('click', () => setDrawer(false));
     overlay.addEventListener('click', () => setDrawer(false));
-    media.addEventListener('change', () => setDrawer(false, false));
+    media.addEventListener('change', syncMode);
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && sidebar.classList.contains('open')) setDrawer(false);
+      if (event.key === 'Escape' && media.matches && sidebar.classList.contains('open')) setDrawer(false);
     });
     sidebar.querySelector('.active')?.setAttribute('aria-current', 'page');
     sidebar.querySelector('.skip-link')?.addEventListener('click', () => {
-      if (sidebar.classList.contains('open')) setDrawer(false, false);
+      if (media.matches && sidebar.classList.contains('open')) setDrawer(false, false);
       const main = document.querySelector('#main');
       main.tabIndex = -1;
       main.focus();
     });
+    syncMode();
   }
   document.addEventListener('submit', event => {
     const form = event.target;

@@ -20,7 +20,15 @@ body { background: var(--paper); font-family: 'Be Vietnam Pro', 'Segoe UI', sans
 .sidebar .nav-link.active { background: #285351; color: #fff2d9; }
 .nav-icon { font-size: 16px; }
 .topbar { height: 62px; min-height: 62px; padding-inline: clamp(16px,2.4vw,40px); }
-.topbar .mobile-toggle { display: none; }
+.topbar .sidebar-toggle { display: inline-grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; padding: 0; border: 1px solid #cbd5d0; border-radius: 10px; background: #fff; color: #173c3b; cursor: pointer; }
+.topbar .sidebar-toggle:hover { background: #eef4f0; border-color: #7b9e91; }
+.topbar .sidebar-toggle:focus-visible { outline: 2px solid #467b69; outline-offset: 2px; }
+.topbar .sidebar-toggle svg { display: block; width: 20px; height: 20px; }
+@media (min-width:901px) {
+  .app-shell { transition: grid-template-columns .22s ease; }
+  .app-shell.sidebar-collapsed { grid-template-columns: 0 minmax(0,1fr); }
+  .app-shell.sidebar-collapsed .sidebar { width: 0; min-width: 0; padding: 0; overflow: hidden; visibility: hidden; }
+}
 .workspace-path, .account-menu summary { display: flex; gap: 12px; align-items: center; font-size: 13px; }
 .workspace-path a { color: var(--muted); text-decoration: none; }
 .workspace-path i { color: #84938b; font-size: 10px; }
@@ -99,7 +107,6 @@ body.drawer-open { overflow: hidden; }
 .stats article small { color: var(--muted); }
 @media (max-width:1100px) { .operations { grid-template-columns: 1fr; } }
 @media (max-width:900px) {
-  .topbar .mobile-toggle { display: inline-flex; }
   .sidebar:not(.open) { visibility: hidden; }
   .sidebar.open { visibility: visible; }
 }

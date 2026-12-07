@@ -1,11 +1,12 @@
 package com.ambergris.ambergris.controller;
 
-import java.security.Principal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import com.ambergris.ambergris.service.AccountPrincipal;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
@@ -17,7 +18,11 @@ public class GlobalViewModel {
     public String today() { return DATE.format(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))); }
 
     @ModelAttribute("currentUser")
-    public String currentUser(Principal principal) { return principal == null ? "" : principal.getName(); }
+    public String currentUser(Authentication authentication) {
+        if (authentication == null || authentication instanceof AnonymousAuthenticationToken) return "";
+        if (authentication.getPrincipal() instanceof AccountPrincipal account) return account.displayName();
+        return authentication.getName();
+    }
 
     @ModelAttribute("canManage")
     public boolean manage(Authentication authentication) { return canManage(authentication); }

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('dashboard')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page dashboard-page role-dashboard" id="main">
+      <div class="dashboard-heading"><div><span class="eyebrow">Ambergris · Phục vụ</span><h1>Công việc hôm nay</h1></div><span class="dashboard-date" th:text="${today}">Hôm nay</span></div>
+      <div class="welcome-panel"><div><span class="eyebrow">Bắt đầu phục vụ</span><h2 th:text="'Xin chào, ' + ${currentUser}">Xin chào</h2><p>Theo dõi bàn mình phụ trách, món cần mang ra và khách sắp đến.</p></div>
+        <div class="welcome-actions"><a class="btn btn-primary" th:href="@{/tables}"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Sơ đồ bàn</a><a class="btn btn-outline" th:href="@{/reservations}"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Đặt bàn</a></div></div>
+      <div class="notice notice-warning" th:if="${work.error}" th:text="${work.error}" role="alert"></div>
+      <section class="dashboard-kpis role-kpis" aria-label="Tình hình phục vụ">
+        <a class="dash-stat" th:href="@{/sessions}"><div class="dash-stat-top"><span>Phiên tôi phụ trách</span><i class="bi bi-shop-window" aria-hidden="true"></i></div><strong th:text="${work.error == null ? work.activeSessions : '—'}">0</strong><small>Phiên đang mở</small></a>
+        <a class="dash-stat" href="#ready-dishes"><div class="dash-stat-top"><span>Món cần phục vụ</span><i class="bi bi-bell" aria-hidden="true"></i></div><strong th:text="${work.error == null ? work.readyDishes : '—'}">0</strong><small>Đã sẵn sàng từ bếp</small></a>
+        <a class="dash-stat" href="#upcoming-reservations"><div class="dash-stat-top"><span>Khách sắp đến</span><i class="bi bi-calendar-event" aria-hidden="true"></i></div><strong th:text="${work.error == null ? work.upcomingReservations : '—'}">0</strong><small>Đặt bàn còn lại trong hôm nay</small></a>
+      </section>
+      <section class="dashboard-lower" aria-label="Việc cần xử lý">
+        <article class="dash-panel" id="ready-dishes"><div class="dash-panel-heading inline"><div><h2>Món sẵn sàng phục vụ</h2><small>Các món thuộc phiên bạn phụ trách</small></div><a th:href="@{/sessions}">Xem phiên <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+          <div class="table-wrap" th:unless="${work.dishes.empty}"><table class="data-table"><thead><tr><th>Món</th><th>Bàn</th><th>Giờ gọi</th><th></th></tr></thead><tbody>
+            <tr th:each="dish : ${work.dishes}"><td><strong th:text="${dish.get('ITEM_NAME')}">Món</strong><small class="role-row-detail" th:text="${dish.get('QUANTITY') + ' ' + dish.get('UNIT_NAME')}"></small></td><td th:text="${dish.get('TABLE_NAMES') ?: '—'}">Bàn</td><td th:text="${dish.get('ORDER_TIME')}">Giờ</td><td><a class="role-text-link" th:href="@{/sessions/{id}/orders(id=${dish.get('SESSION_ID')})}">Phục vụ</a></td></tr>
+          </tbody></table></div><p class="panel-empty" th:if="${work.dishes.empty}">Chưa có món nào đang chờ phục vụ.</p></article>
+        <article class="dash-panel"><div class="dash-panel-heading inline"><div><h2>Bàn tôi phụ trách</h2><small>Phiên đang phục vụ</small></div><a th:href="@{/sessions}">Tất cả <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+          <ul class="role-action-list"><li th:each="workSession : ${work.sessions}"><div><strong th:text="'Bàn ' + (${workSession.get('TABLE_NAMES')} ?: '—')">Bàn</strong><small th:text="${workSession.get('NUMBER_OF_PEOPLE') + ' khách · Bắt đầu ' + workSession.get('START_TIME')}"></small></div><a th:href="@{/sessions/{id}/orders(id=${workSession.get('SESSION_ID')})}">Gọi món <i class="bi bi-arrow-right" aria-hidden="true"></i></a></li></ul>
+          <p class="panel-empty" th:if="${work.sessions.empty}">Bạn chưa phụ trách phiên nào đang mở.</p></article>
+      </section>
+      <section class="dash-panel" id="upcoming-reservations"><div class="dash-panel-heading inline"><div><h2>Đặt bàn còn lại hôm nay</h2><small>Lịch chung của nhà hàng, theo giờ khách đến</small></div><a th:href="@{/reservations}">Xem lịch <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+        <ul class="role-action-list role-bookings"><li th:each="booking : ${work.reservations}"><div><strong th:text="${booking.get('CUSTOMER_NAME')}">Khách</strong><small th:text="${booking.get('ARRIVAL_TIME') + ' · ' + booking.get('NUMBER_OF_PEOPLE') + ' khách'}">Giờ</small></div><span class="status-pill" th:text="${booking.get('STATUS') == 'CONFIRMED' ? 'Đã xác nhận' : 'Chờ xác nhận'}">Trạng thái</span></li></ul>
+        <p class="panel-empty" th:if="${work.reservations.empty}">Không còn lượt đặt bàn nào trong hôm nay.</p></section>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div><script th:src="@{/js/app.js}"></script></body></html>

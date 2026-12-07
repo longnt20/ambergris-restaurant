@@ -22,3 +22,11 @@
 | Auth visual verification | Partial | Chrome captured real `/login` at 1280/768/390 px, completed an interactive login with a temporary ADMIN account and kept the authenticated session through the browser flow. Activation with final demo accounts remains pending. |
 | Other visual verification | Partial | Chrome captured 66 screenshots of live Oracle pages at 1280/768/390 px and verified no document-level horizontal overflow on main lists. Reviewed tables, POS, bill, dashboard and reports. Stitch does not provide individual screenshot resources; full pixel comparison and unusual error/empty states remain pending. |
 | M00 + M12 acceptance | Automated flow passed; human handover steps pending | Chrome completed reservation → session → 1.800 KG plus 2 PLATE → 6,090,000 payment → free table. Dashboard, report and direct SQL matched. Data Pump dump exported, copied outside repo and read with `impdp SQLFILE`; restore drill remains. `manager01` needs interactive password reset; final-account demo, printing and rehearsal remain. See `M12_NGHIEM_THU_BAN_GIAO.md`. |
+
+## Dashboard theo vai trò — 07/12/2026
+
+`/dashboard` giữ trang tổng quan nhà hàng cho ADMIN/MANAGER, trả trang công việc cho WAITER, trang thanh toán cho CASHIER và chuyển KITCHEN đến bảng bếp. Mỗi vai trò chỉ tải truy vấn phục vụ màn hình của mình; thu ngân chỉ xem thanh toán toàn nhà hàng trong ngày, chưa có dữ liệu phân ca/người thu. Kiểm thử MVC theo vai trò và truy vấn Oracle được bổ sung. Đã chụp Chrome headless với dữ liệu mẫu tại 1280 và 390 px; không có cuộn ngang ở mobile. Truy vấn Oracle được kiểm tra riêng; chưa kiểm tra thao tác đăng nhập trực tiếp bằng tài khoản cuối cùng.
+
+Header dùng một nút mở/đóng sidebar trên mọi màn hình. Desktop thu gọn cột trái và mở rộng nội dung bên phải, ghi nhớ trạng thái trong trình duyệt; tablet/mobile dùng ngăn kéo, lớp phủ và phím Escape. Chrome headless đã kiểm tra thao tác và chiều rộng nội dung tại 1280, 768, 390 px.
+
+Trang `/reports` dùng font Be Vietnam Pro cho toàn bộ tiêu đề card và các giá trị KPI, giảm kích thước ở desktop và xếp thẻ thành một cột trên mobile để số tiền không bị ngắt giữa chữ số. Tên người dùng trên header và lời chào lấy từ `EMPLOYEES.FULL_NAME` trong principal đăng nhập; username vẫn dùng để xác thực. Kiểm tra MVC, truy vấn Oracle và ảnh Chrome 1280/390 px đã qua.

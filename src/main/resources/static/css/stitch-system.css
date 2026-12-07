@@ -52,7 +52,11 @@ html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);fo
 .employee-table .data-table th,.employee-table .data-table td{padding:10px 8px;font-size:12px}
 .employee-table .row-actions{gap:4px}
 .employee-table .row-actions .btn{min-height:36px;padding:6px 8px;font-size:12px}
-@media(max-width:650px){.reports-page .stats article strong{font-size:18px;letter-spacing:-.02em;overflow-wrap:anywhere}}
+.reports-page .section-title{font:600 clamp(17px,1.45vw,20px)/1.35 'Be Vietnam Pro','Segoe UI',sans-serif;letter-spacing:-.02em;color:var(--ink);margin-bottom:12px}
+.reports-page .stats article.card-body{padding:18px 16px}
+.reports-page .stats article>span{font-size:13px;line-height:1.4;color:#46575e}
+.reports-page .stats article strong{display:block;margin:8px 0 3px;font:700 clamp(20px,1.6vw,25px)/1.25 'Be Vietnam Pro','Segoe UI',sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:650px){.reports-page .stats:has(article){grid-template-columns:1fr}.reports-page .stats article strong{font-size:26px}}
 .stitch-dialog{border:1px solid var(--stitch-border);border-radius:16px;box-shadow:0 24px 64px #1c242b25;padding:24px;max-width:min(480px,calc(100vw - 32px))}
 .stitch-dialog::backdrop{background:#1c242b66}.stitch-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .stitch-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;border-top:1px solid var(--stitch-border);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}

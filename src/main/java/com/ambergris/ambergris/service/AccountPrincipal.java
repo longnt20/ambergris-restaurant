@@ -6,7 +6,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /** Stores only the BCrypt hash needed to revoke sessions after a password change. */
-public record AccountPrincipal(String username, String passwordHash, List<? extends GrantedAuthority> authorities)
+public record AccountPrincipal(String username, String displayName, String passwordHash,
+                               List<? extends GrantedAuthority> authorities)
         implements UserDetails {
     private static final long serialVersionUID = 1L;
 

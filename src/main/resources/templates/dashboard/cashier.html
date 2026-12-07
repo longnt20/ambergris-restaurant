@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('dashboard')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page dashboard-page role-dashboard" id="main">
+      <div class="dashboard-heading"><div><span class="eyebrow">Ambergris · Thu ngân</span><h1>Thanh toán hôm nay</h1></div><span class="dashboard-date" th:text="${today}">Hôm nay</span></div>
+      <div class="welcome-panel"><div><span class="eyebrow">Quầy thanh toán</span><h2 th:text="'Xin chào, ' + ${currentUser}">Xin chào</h2><p>Số liệu thanh toán của nhà hàng trong ngày và các hóa đơn cần xử lý.</p></div>
+        <div class="welcome-actions"><a class="btn btn-primary" th:href="@{/bills}"><i class="bi bi-receipt" aria-hidden="true"></i> Hóa đơn và thanh toán</a></div></div>
+      <div class="notice notice-warning" th:if="${cashier.error}" th:text="${cashier.error}" role="alert"></div>
+      <section class="dashboard-kpis" aria-label="Tình hình thanh toán">
+        <a class="dash-stat" href="#recent-payments"><div class="dash-stat-top"><span>Đã thu hôm nay</span><i class="bi bi-cash-stack" aria-hidden="true"></i></div><strong th:text="${cashier.error == null ? #numbers.formatInteger(cashier.received,1,'POINT') + ' ₫' : '—'}">0 ₫</strong><small>Tất cả thanh toán thành công của nhà hàng</small></a>
+        <a class="dash-stat" href="#recent-payments"><div class="dash-stat-top"><span>Lượt thanh toán</span><i class="bi bi-credit-card" aria-hidden="true"></i></div><strong th:text="${cashier.error == null ? cashier.payments : '—'}">0</strong><small>Giao dịch thành công hôm nay</small></a>
+        <a class="dash-stat" href="#open-bills"><div class="dash-stat-top"><span>Hóa đơn còn phải thu</span><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></div><strong th:text="${cashier.error == null ? cashier.openBills : '—'}">0</strong><small th:text="${cashier.error == null ? #numbers.formatInteger(cashier.amountDue,1,'POINT') + ' ₫ chưa thu' : 'Chưa có dữ liệu'}">0 ₫</small></a>
+        <a class="dash-stat" href="#awaiting-bills"><div class="dash-stat-top"><span>Phiên chờ lập hóa đơn</span><i class="bi bi-hourglass-split" aria-hidden="true"></i></div><strong th:text="${cashier.error == null ? cashier.awaitingBills : '—'}">0</strong><small>Món đã được phục vụ xong</small></a>
+      </section>
+      <section class="dashboard-lower" aria-label="Hóa đơn cần xử lý">
+        <article class="dash-panel" id="open-bills"><div class="dash-panel-heading inline"><div><h2>Hóa đơn chưa thanh toán hết</h2><small>Ưu tiên hóa đơn phát hành trước</small></div><a th:href="@{/bills}">Tất cả <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+          <div class="table-wrap" th:unless="${cashier.bills.empty}"><table class="data-table"><thead><tr><th>Hóa đơn</th><th>Bàn</th><th>Còn thu</th><th></th></tr></thead><tbody>
+            <tr th:each="bill : ${cashier.bills}"><td th:text="'#HD-' + ${bill.get('BILL_ID')}">Hóa đơn</td><td th:text="${bill.get('TABLE_NAMES') ?: '—'}">Bàn</td><td th:text="${#numbers.formatInteger(bill.get('AMOUNT_DUE'),1,'POINT') + ' ₫'}">0 ₫</td><td><a class="role-text-link" th:href="@{/bills/{id}(id=${bill.get('BILL_ID')})}">Thu tiền</a></td></tr>
+          </tbody></table></div><p class="panel-empty" th:if="${cashier.bills.empty}">Không có hóa đơn cần thu thêm.</p></article>
+        <article class="dash-panel" id="awaiting-bills"><div class="dash-panel-heading inline"><div><h2>Phiên chờ lập hóa đơn</h2><small>Đã phục vụ xong, chưa phát hành hóa đơn</small></div><a th:href="@{/bills}">Tất cả <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+          <ul class="role-action-list"><li th:each="candidate : ${cashier.awaiting}"><div><strong th:text="'Bàn ' + (${candidate.get('TABLE_NAMES')} ?: '—')">Bàn</strong><small th:text="${candidate.get('NUMBER_OF_PEOPLE') + ' khách'}">Khách</small></div><a th:href="@{/sessions/{id}/bill/new(id=${candidate.get('SESSION_ID')})}">Lập hóa đơn <i class="bi bi-arrow-right" aria-hidden="true"></i></a></li></ul>
+          <p class="panel-empty" th:if="${cashier.awaiting.empty}">Không có phiên chờ lập hóa đơn.</p></article>
+      </section>
+      <section class="dashboard-lower" aria-label="Thanh toán trong ngày">
+        <article class="dash-panel" id="recent-payments"><div class="dash-panel-heading"><h2>Thanh toán gần đây</h2><small>Giao dịch thành công hôm nay</small></div>
+          <div class="table-wrap" th:unless="${cashier.recentPayments.empty}"><table class="data-table"><thead><tr><th>Giờ</th><th>Hóa đơn</th><th>Phương thức</th><th>Số tiền</th></tr></thead><tbody>
+            <tr th:each="payment : ${cashier.recentPayments}"><td th:text="${payment.get('PAID_TIME')}">Giờ</td><td><a class="role-text-link" th:href="@{/bills/{id}(id=${payment.get('BILL_ID')})}" th:text="'#HD-' + ${payment.get('BILL_ID')}">Hóa đơn</a></td><td th:text="${payment.get('PAYMENT_METHOD') == 'CASH' ? 'Tiền mặt' : (payment.get('PAYMENT_METHOD') == 'BANK_TRANSFER' ? 'Chuyển khoản' : payment.get('PAYMENT_METHOD'))}">Phương thức</td><td th:text="${#numbers.formatInteger(payment.get('AMOUNT'),1,'POINT') + ' ₫'}">0 ₫</td></tr>
+          </tbody></table></div><p class="panel-empty" th:if="${cashier.recentPayments.empty}">Chưa có thanh toán thành công hôm nay.</p></article>
+        <article class="dash-panel"><div class="dash-panel-heading"><h2>Tiền thu theo phương thức</h2><small>Thanh toán thành công hôm nay</small></div>
+          <ul class="role-action-list"><li th:each="method : ${cashier.methods}"><div><strong th:text="${method.get('PAYMENT_METHOD') == 'CASH' ? 'Tiền mặt' : (method.get('PAYMENT_METHOD') == 'BANK_TRANSFER' ? 'Chuyển khoản' : method.get('PAYMENT_METHOD'))}">Phương thức</strong><small th:text="${method.get('PAYMENT_COUNT') + ' lượt'}">Lượt</small></div><strong th:text="${#numbers.formatInteger(method.get('AMOUNT'),1,'POINT') + ' ₫'}">0 ₫</strong></li></ul>
+          <p class="panel-empty" th:if="${cashier.methods.empty}">Chưa có giao dịch trong ngày.</p></article>
+      </section>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div><script th:src="@{/js/app.js}"></script></body></html>

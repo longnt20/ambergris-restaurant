@@ -38,9 +38,10 @@ public class AccountAuthRepository {
                 + " FROM APP_USERS WHERE UPPER(" + identifier(loginColumn) + ") = UPPER(?)", username);
     }
 
-    public List<Map<String, Object>> employees(String keyColumn, String statusColumn, Object id) {
+    public List<Map<String, Object>> employees(String keyColumn, String statusColumn, String nameColumn, Object id) {
         String key = identifier(keyColumn);
         String selected = statusColumn == null ? key : identifier(statusColumn);
+        if (nameColumn != null) selected += ", " + identifier(nameColumn);
         return jdbc.queryForList("SELECT " + selected + " FROM EMPLOYEES WHERE " + key + " = ?", id);
     }
 

@@ -34,8 +34,12 @@ import com.ambergris.ambergris.service.CustomerService;
 import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.OracleUserDetailsService;
+import com.ambergris.ambergris.service.AccountPrincipal;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
+import com.ambergris.ambergris.service.RoleDashboardService;
+import com.ambergris.ambergris.repository.RoleDashboardRepository;
+import com.ambergris.ambergris.repository.BillRepository;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.TableService;
@@ -71,6 +75,9 @@ class OracleIntegrationTests {
     @Autowired ModuleReadService modules;
     @Autowired ReportService reports;
     @Autowired DashboardService dashboard;
+    @Autowired RoleDashboardService roleDashboard;
+    @Autowired RoleDashboardRepository roleDashboardRepository;
+    @Autowired BillRepository billRepository;
     @Autowired TableStatusService tableStatus;
     @Autowired TableService tables;
     @Autowired OracleUserDetailsService users;
@@ -78,6 +85,36 @@ class OracleIntegrationTests {
     @Autowired AccountPasswordResetService passwordReset;
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired MockMvc mvc;
+
+    @Test
+    void loginPrincipalUsesLinkedEmployeeName() {
+        var rows = jdbc.queryForList("SELECT u.USERNAME, e.FULL_NAME FROM APP_USERS u "
+                + "JOIN EMPLOYEES e ON e.EMPLOYEE_ID=u.EMPLOYEE_ID "
+                + "WHERE u.IS_ACTIVE=1 AND e.IS_ACTIVE=1 AND LENGTH(u.PASSWORD_HASH)=60 "
+                + "AND SUBSTR(u.PASSWORD_HASH,1,4) IN ('$2a$','$2b$','$2y$') "
+                + "FETCH FIRST 1 ROWS ONLY");
+        org.junit.jupiter.api.Assumptions.assumeFalse(rows.isEmpty());
+        String username = (String) rows.getFirst().get("USERNAME");
+        var principal = (AccountPrincipal) users.loadUserByUsername(username);
+        assertEquals(username, principal.getUsername());
+        assertEquals(rows.getFirst().get("FULL_NAME"), principal.displayName());
+    }
+
+    @Test
+    void roleDashboardsReadExistingOracleSchema() {
+        long employeeId = jdbc.queryForObject("SELECT EMPLOYEE_ID FROM EMPLOYEES "
+                + "WHERE IS_ACTIVE=1 FETCH FIRST 1 ROWS ONLY", Long.class);
+        assertTrue(roleDashboardRepository.activeSessions(employeeId) >= 0);
+        assertNotNull(roleDashboardRepository.waiterSessions(employeeId));
+        assertTrue(roleDashboardRepository.readyDishes(employeeId) >= 0);
+        assertNotNull(roleDashboardRepository.readyDishRows(employeeId));
+        var start = java.sql.Timestamp.valueOf(LocalDate.now().atStartOfDay());
+        var end = java.sql.Timestamp.valueOf(LocalDate.now().plusDays(1).atStartOfDay());
+        assertTrue(roleDashboardRepository.upcomingReservations(start, end) >= 0);
+        assertNotNull(roleDashboardRepository.upcomingReservationRows(start, end));
+        assertTrue(billRepository.awaitingBillCount() >= billRepository.awaitingBills().size());
+        assertEquals(null, roleDashboard.cashier().error());
+    }
 
     @Test
     void readsEveryModuleAndLiveReport() {

@@ -6,6 +6,7 @@ import com.ambergris.ambergris.service.ModuleReadService;
 import com.ambergris.ambergris.service.TableStatusService;
 import com.ambergris.ambergris.service.ReportService;
 import com.ambergris.ambergris.service.DashboardService;
+import com.ambergris.ambergris.service.RoleDashboardService;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.access.AccessDeniedException;
 
 @Controller
 public class AdminPageController {
@@ -20,13 +22,15 @@ public class AdminPageController {
     private final TableStatusService tableStatus;
     private final ReportService reports;
     private final DashboardService dashboard;
+    private final RoleDashboardService roleDashboard;
 
     public AdminPageController(ModuleReadService modules, TableStatusService tableStatus, ReportService reports,
-                               DashboardService dashboard) {
+                               DashboardService dashboard, RoleDashboardService roleDashboard) {
         this.modules = modules;
         this.tableStatus = tableStatus;
         this.reports = reports;
         this.dashboard = dashboard;
+        this.roleDashboard = roleDashboard;
     }
 
     @GetMapping("/")
@@ -34,6 +38,18 @@ public class AdminPageController {
 
     @GetMapping("/dashboard")
     public String dashboard(Model model, Authentication authentication, @RequestParam(required = false) LocalDate date) {
+        if (hasRole(authentication, "ROLE_KITCHEN")) return "redirect:/kitchen";
+        if (hasRole(authentication, "ROLE_WAITER")) {
+            model.addAttribute("title", "Công việc hôm nay");
+            model.addAttribute("work", roleDashboard.waiter(authentication));
+            return "dashboard/waiter";
+        }
+        if (hasRole(authentication, "ROLE_CASHIER")) {
+            model.addAttribute("title", "Thanh toán hôm nay");
+            model.addAttribute("cashier", roleDashboard.cashier());
+            return "dashboard/cashier";
+        }
+        if (!GlobalViewModel.canManage(authentication)) throw new AccessDeniedException("Dashboard role not supported");
         LocalDate reportDate = date == null ? LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) : date;
         model.addAttribute("title", "Tổng quan nhà hàng");
         model.addAttribute("reportDate", reportDate);
@@ -41,6 +57,11 @@ public class AdminPageController {
                 .stream().anyMatch(role -> "ROLE_WAITER".equals(role.getAuthority())));
         model.addAttribute("dashboard", dashboard.load(reportDate));
         return "dashboard/index";
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> role.equals(authority.getAuthority()));
     }
 
     @GetMapping({"/categories", "/tables", "/customers", "/orders"})

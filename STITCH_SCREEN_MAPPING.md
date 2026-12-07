@@ -4,6 +4,8 @@ Project: **Ambergris Restaurant Management System** (`9696739724736622267`). Eve
 
 | Screen | Screen ID | Module | Current route/view | Implementation state |
 |---|---|---|---|---|
+| Tổng quan phục vụ | Không có màn hình Stitch riêng | M11 | `/dashboard`, `dashboard/waiter` | Dùng design system dashboard Ambergris; phiên của nhân viên, món sẵn sàng và đặt bàn còn lại trong ngày. |
+| Tổng quan thu ngân | Không có màn hình Stitch riêng | M11 | `/dashboard`, `dashboard/cashier` | Dùng design system dashboard Ambergris; tiền đã thu trong ngày, hóa đơn chưa thanh toán và phiên chờ lập hóa đơn. |
 | Đăng nhập | `node_10567561340940112745` | M03 | `/login`, `auth/login` | Working, visual alignment needed |
 | Đăng ký tài khoản | `node_2162723033723997034` | M03 | `GET/POST /register`, `auth/register` | Invitation token activation, password setup; Chrome preview at 1280/390 px |
 | Tổng quan nhà hàng | `node_12346521482900019706` | M11 | `/dashboard`, `dashboard/index` | Oracle-backed |

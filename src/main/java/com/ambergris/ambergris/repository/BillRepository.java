@@ -12,6 +12,13 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class BillRepository {
+    private static final String AWAITING_FILTER = " FROM SERVICE_SESSIONS s "
+            + "WHERE s.STATUS='ACTIVE' AND NOT EXISTS (SELECT 1 FROM BILLS b WHERE b.SESSION_ID=s.SESSION_ID) "
+            + "AND EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
+            + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' AND oi.STATUS='SERVED') "
+            + "AND NOT EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
+            + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' "
+            + "AND oi.STATUS NOT IN ('SERVED','CANCELLED')) ";
     public record SummaryRow(long id, long sessionId, BigDecimal amount, String status,
                              String paymentStatus, Timestamp issuedAt, String tables) {}
     public record LineRow(String name, BigDecimal quantity, String unit, BigDecimal price, String status) {}
@@ -34,14 +41,13 @@ public class BillRepository {
         return jdbc.queryForList("SELECT s.SESSION_ID, s.NUMBER_OF_PEOPLE, "
                 + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
                 + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
-                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES FROM SERVICE_SESSIONS s "
-                + "WHERE s.STATUS='ACTIVE' AND NOT EXISTS (SELECT 1 FROM BILLS b WHERE b.SESSION_ID=s.SESSION_ID) "
-                + "AND EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
-                + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' AND oi.STATUS='SERVED') "
-                + "AND NOT EXISTS (SELECT 1 FROM ORDERS o JOIN ORDER_ITEMS oi ON oi.ORDER_ID=o.ORDER_ID "
-                + "WHERE o.SESSION_ID=s.SESSION_ID AND o.STATUS<>'CANCELLED' "
-                + "AND oi.STATUS NOT IN ('SERVED','CANCELLED')) "
+                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES " + AWAITING_FILTER
                 + "ORDER BY s.SESSION_ID DESC FETCH FIRST 30 ROWS ONLY");
+    }
+
+    public long awaitingBillCount() {
+        Long count = jdbc.queryForObject("SELECT COUNT(*)" + AWAITING_FILTER, Long.class);
+        return count == null ? 0 : count;
     }
 
     public Optional<Map<String, Object>> session(long id, boolean lock) {
