@@ -5,4 +5,5 @@
   <details class="account-menu"><summary th:attr="aria-label='Tài khoản ' + ${currentUser}"><i class="bi bi-person-circle"></i><span th:text="${currentUser}"></span><i class="bi bi-chevron-down"></i></summary>
     <form th:action="@{/logout}" method="post"><button type="submit"><i class="bi bi-box-arrow-right"></i> Đăng xuất</button></form>
   </details>
+  <div th:replace="~{fragments/toasts :: flashToasts}"></div>
 </header></html>

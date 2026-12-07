@@ -29,6 +29,12 @@ public class OrderController {
         return "orders/pos";
     }
 
+    @GetMapping("/sessions/{sessionId}/orders/rounds")
+    public String rounds(@PathVariable long sessionId, Model model, Authentication authentication) {
+        fill(model, sessionId, "", null, authentication);
+        return "orders/pos :: rounds";
+    }
+
     @PostMapping("/sessions/{sessionId}/orders")
     public String submit(@PathVariable long sessionId, @Valid @ModelAttribute("form") OrderForm form,
                          BindingResult errors, @RequestParam(defaultValue = "") String q,

@@ -2,6 +2,7 @@ package com.ambergris.ambergris.repository;
 
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,9 @@ public class OrderRepository {
     public record MenuRow(long id, long categoryId, String name, String description, BigDecimal price, String unit) {}
     public record LineRow(long id, String name, BigDecimal quantity, BigDecimal unitPrice,
                           String unit, String note, String status) {}
+    public record KitchenRow(long sessionId, long orderId, long itemId, String tableNames,
+                             String name, BigDecimal quantity, String unit, String note,
+                             String orderNote, String status, Timestamp orderedAt) {}
 
     private final JdbcTemplate jdbc;
     public OrderRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -54,7 +58,8 @@ public class OrderRepository {
     }
 
     public List<Map<String, Object>> orders(long sessionId) {
-        return jdbc.queryForList("SELECT ORDER_ID, ORDER_TIME, STATUS, NOTE FROM ORDERS "
+        return jdbc.queryForList("SELECT ORDER_ID, " + restaurantOrderTime("ORDER_TIME")
+                + " ORDER_TIME, STATUS, NOTE FROM ORDERS "
                 + "WHERE SESSION_ID=? ORDER BY ORDER_ID DESC", sessionId);
     }
 
@@ -64,6 +69,34 @@ public class OrderRepository {
                 (rs, n) -> new LineRow(rs.getLong("ORDER_ITEM_ID"), rs.getString("ITEM_NAME_SNAPSHOT"),
                         rs.getBigDecimal("QUANTITY"), rs.getBigDecimal("UNIT_PRICE"),
                         rs.getString("UNIT_NAME"), rs.getString("NOTE"), rs.getString("STATUS")), orderId);
+    }
+
+    public List<KitchenRow> kitchenItems() {
+        return jdbc.query("SELECT s.SESSION_ID, o.ORDER_ID, oi.ORDER_ITEM_ID, "
+                + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
+                + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
+                + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES, "
+                + "oi.ITEM_NAME_SNAPSHOT, oi.QUANTITY, oi.UNIT_NAME, oi.NOTE ITEM_NOTE, "
+                + "o.NOTE ORDER_NOTE, oi.STATUS, " + restaurantOrderTime("o.ORDER_TIME") + " ORDER_TIME "
+                + "FROM ORDER_ITEMS oi JOIN ORDERS o ON o.ORDER_ID=oi.ORDER_ID "
+                + "JOIN SERVICE_SESSIONS s ON s.SESSION_ID=o.SESSION_ID "
+                + "LEFT JOIN BILLS b ON b.SESSION_ID=s.SESSION_ID "
+                + "WHERE s.STATUS='ACTIVE' AND o.STATUS<>'CANCELLED' "
+                + "AND oi.STATUS IN ('WAITING', 'PREPARING', 'READY') "
+                + "AND (b.BILL_ID IS NULL OR (b.STATUS='DRAFT' AND b.PAYMENT_STATUS='UNPAID')) "
+                + "ORDER BY o.ORDER_TIME, oi.ORDER_ITEM_ID",
+                (rs, n) -> new KitchenRow(rs.getLong("SESSION_ID"), rs.getLong("ORDER_ID"),
+                        rs.getLong("ORDER_ITEM_ID"), rs.getString("TABLE_NAMES"),
+                        rs.getString("ITEM_NAME_SNAPSHOT"), rs.getBigDecimal("QUANTITY"),
+                        rs.getString("UNIT_NAME"), rs.getString("ITEM_NOTE"),
+                        rs.getString("ORDER_NOTE"), rs.getString("STATUS"), rs.getTimestamp("ORDER_TIME")));
+    }
+
+    // ORDER_TIME is a TIMESTAMP without zone populated by Oracle SYSTIMESTAMP.
+    // Interpret it in the database server's offset before showing restaurant-local time.
+    private static String restaurantOrderTime(String column) {
+        return "CAST(FROM_TZ(" + column + ", TO_CHAR(SYSTIMESTAMP, 'TZH:TZM')) "
+                + "AT TIME ZONE 'Asia/Ho_Chi_Minh' AS TIMESTAMP)";
     }
 
     public Long create(long sessionId, long employeeId, String note) {

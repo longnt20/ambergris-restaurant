@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<article class="kitchen-ticket" th:fragment="ticket(ticket, actionLabel, target)" th:attr="data-session-id=${ticket.sessionId},data-item-id=${ticket.itemId}">
+  <div class="kitchen-ticket-top"><span class="kitchen-table"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Bàn <strong th:text="${ticket.tableNames ?: '—'}">1</strong></span><span class="kitchen-wait" th:attr="data-ordered-at=${ticket.orderedAtIso}" th:text="${ticket.waitMinutes} + ' phút chờ'">0 phút chờ</span></div>
+  <h3 th:text="${ticket.name}">Tên món</h3>
+  <div class="kitchen-ticket-meta"><strong th:text="${ticket.quantity} + ' ' + (${#messages.msgOrNull('value.' + ticket.unit) ?: ticket.unit})">1 suất</strong><span>Đợt #<span th:text="${ticket.orderId}">1</span></span></div>
+  <p class="kitchen-note" th:if="${ticket.note}"><i class="bi bi-chat-left-text" aria-hidden="true"></i><span th:text="${ticket.note}">Ghi chú món</span></p>
+  <p class="kitchen-note" th:if="${ticket.orderNote}"><i class="bi bi-journal-text" aria-hidden="true"></i><span th:text="${ticket.orderNote}">Ghi chú lượt gọi</span></p>
+  <div class="kitchen-ticket-bottom"><time th:datetime="${ticket.orderedAtIso}" th:text="'Gọi lúc ' + ${ticket.time}">Gọi lúc 19:30</time><form th:if="${target != null}" th:action="@{/kitchen/sessions/{sid}/orders/{oid}/items/{iid}/status(sid=${ticket.sessionId},oid=${ticket.orderId},iid=${ticket.itemId})}" method="post" data-prevent-double-submit><input type="hidden" name="target" th:value="${target}"><button class="btn btn-primary" type="submit" th:text="${actionLabel}">Cập nhật</button></form><span class="kitchen-handoff" th:if="${target == null}">Chờ nhân viên nhận món</span></div>
+</article>
+</html>

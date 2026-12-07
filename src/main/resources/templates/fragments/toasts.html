@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<div class="app-toast-region" th:fragment="flashToasts" aria-live="polite" aria-atomic="false">
+  <div id="pos-success" class="toast app-toast app-toast-success" th:if="${successMessage}" data-app-toast="success" role="status" aria-live="polite" aria-atomic="true">
+    <span class="app-toast-icon" aria-hidden="true"><i class="bi bi-check2"></i></span>
+    <div class="app-toast-content"><strong>Thành công</strong><p th:text="${successMessage}">Đã lưu thay đổi.</p></div>
+    <button type="button" class="app-toast-close" data-bs-dismiss="toast" aria-label="Đóng thông báo thành công"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+  <div class="toast app-toast app-toast-error" th:if="${errorMessage}" data-app-toast="error" role="alert" aria-live="assertive" aria-atomic="true">
+    <span class="app-toast-icon" aria-hidden="true"><i class="bi bi-exclamation-lg"></i></span>
+    <div class="app-toast-content"><strong>Không thể thực hiện</strong><p th:text="${errorMessage}">Vui lòng thử lại.</p></div>
+    <button type="button" class="app-toast-close" data-bs-dismiss="toast" aria-label="Đóng thông báo lỗi"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+  <noscript><div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div><div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div></noscript>
+</div>
+</html>

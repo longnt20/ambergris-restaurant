@@ -15,6 +15,8 @@ import com.ambergris.ambergris.service.OrderService;
 import com.ambergris.ambergris.service.SessionService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -48,7 +50,7 @@ class OrderOracleIntegrationTests {
             String username = jdbc.queryForObject("SELECT u.USERNAME FROM APP_USERS u JOIN EMPLOYEES e ON e.EMPLOYEE_ID=u.EMPLOYEE_ID "
                     + "WHERE u.APP_ROLE='WAITER' AND u.IS_ACTIVE=1 AND e.IS_ACTIVE=1 FETCH FIRST 1 ROWS ONLY", String.class);
             var waiter = new UsernamePasswordAuthenticationToken(username, "", List.of(new SimpleGrantedAuthority("ROLE_WAITER")));
-            var manager = new UsernamePasswordAuthenticationToken("manager-it", "", List.of(new SimpleGrantedAuthority("ROLE_MANAGER")));
+            var kitchen = new UsernamePasswordAuthenticationToken("kitchen-it", "", List.of(new SimpleGrantedAuthority("ROLE_KITCHEN")));
             long employeeId = sessions.currentEmployeeId(waiter);
             SessionForm sessionForm = sessions.newForm(null, waiter);
             sessionForm.setTableIds(List.of(tableId));
@@ -66,6 +68,16 @@ class OrderOracleIntegrationTests {
             long plateId = jdbc.queryForObject("SELECT ITEM_ID FROM MENU_ITEMS WHERE ITEM_NAME=?", Long.class, plate.getItemName());
 
             long first = orders.submit(sessionId, order(line(kgId, "1.800"), line(plateId, "2")), waiter).id();
+            var waitingBoard = orders.kitchenBoard();
+            assertTrue(waitingBoard.waiting().stream().anyMatch(ticket -> ticket.orderId() == first
+                    && ticket.name().equals(kg.getItemName()) && ticket.tableNames().contains(String.valueOf(tableNumber))
+                    && ticket.waitMinutes() >= 0));
+            var firstRound = orders.view(sessionId, "", null, waiter).rounds().getFirst();
+            assertTrue(firstRound.orderedAtIso().endsWith("+07:00"));
+            long ageMinutes = Duration.between(firstRound.orderedAt(),
+                    LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))).toMinutes();
+            assertTrue(ageMinutes > -5 && ageMinutes < 5,
+                    "orderTime=" + firstRound.orderedAt() + ", ageMinutes=" + ageMinutes);
             assertEquals("CONFIRMED", jdbc.queryForObject("SELECT STATUS FROM ORDERS WHERE ORDER_ID=?", String.class, first));
             assertEquals(0, jdbc.queryForObject("SELECT UNIT_PRICE FROM ORDER_ITEMS WHERE ORDER_ID=? AND ITEM_ID=?",
                     BigDecimal.class, first, kgId).compareTo(new BigDecimal("2850000.00")));
@@ -89,9 +101,12 @@ class OrderOracleIntegrationTests {
             Long activeSessionId = sessionId;
             assertThrows(OrderService.OrderConflictException.class,
                     () -> orders.transitionItem(activeSessionId, first, firstItem, "PREPARING", waiter));
-            orders.transitionItem(sessionId, first, firstItem, "PREPARING", manager);
-            orders.transitionItem(sessionId, first, firstItem, "READY", manager);
+            orders.transitionItem(sessionId, first, firstItem, "PREPARING", kitchen);
+            assertTrue(orders.kitchenBoard().preparing().stream().anyMatch(ticket -> ticket.itemId() == firstItem));
+            orders.transitionItem(sessionId, first, firstItem, "READY", kitchen);
+            assertTrue(orders.kitchenBoard().ready().stream().anyMatch(ticket -> ticket.itemId() == firstItem));
             orders.transitionItem(sessionId, first, firstItem, "SERVED", waiter);
+            assertTrue(orders.kitchenBoard().ready().stream().noneMatch(ticket -> ticket.itemId() == firstItem));
             orders.transitionItem(sessionId, first, otherItem, "CANCELLED", waiter);
             assertEquals("SERVED", jdbc.queryForObject("SELECT STATUS FROM ORDERS WHERE ORDER_ID=?", String.class, first));
             assertThrows(OrderService.OrderConflictException.class, () -> orders.cancelOrder(activeSessionId, first, waiter));

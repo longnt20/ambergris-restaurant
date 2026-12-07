@@ -13,8 +13,6 @@
         <a class="btn btn-primary" th:if="${editable}" th:href="@{/{key}/new(key=${module.key})}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm mới</a>
         <a class="btn btn-primary" th:if="${canReserve}" th:href="@{/reservations/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Đặt bàn mới</a>
       </div>
-      <div class="notice" th:if="${successMessage}" th:text="${successMessage}">Thành công.</div>
-      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}">Không thể thực hiện.</div>
       <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
       <div class="card" th:if="${snapshot.error == null}">
         <div class="card-body">

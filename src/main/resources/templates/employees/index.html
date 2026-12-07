@@ -1,7 +1,6 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments/head :: head(${title})}"></head><body>
 <div class="app-shell"><div class="overlay" aria-hidden="true"></div><aside th:replace="~{fragments/sidebar :: sidebar('employees')}"></aside><div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header><main class="page" id="main">
 <div class="page-header"><div><h1>Quản lý nhân viên</h1><p>Nhân sự đang làm việc và lịch sử phục vụ.</p></div><a class="btn btn-primary" th:href="@{/employees/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm nhân viên</a></div>
-<div th:replace="~{fragments/ui :: feedback}"></div>
 <section class="card"><div class="card-body"><form class="toolbar" method="get" th:action="@{/employees}">
 <div class="field"><label for="q">Tìm nhân viên</label><input id="q" type="search" name="q" th:value="${query}" placeholder="Tên, số điện thoại hoặc mã"></div>
 <div class="field"><label for="position">Chức vụ</label><select id="position" name="position"><option value="">Tất cả</option><option value="ADMIN" th:selected="${position == 'ADMIN'}">Quản trị viên</option><option value="MANAGER" th:selected="${position == 'MANAGER'}">Quản lý</option><option value="WAITER" th:selected="${position == 'WAITER'}">Phục vụ</option><option value="CASHIER" th:selected="${position == 'CASHIER'}">Thu ngân</option><option value="KITCHEN" th:selected="${position == 'KITCHEN'}">Bếp</option></select></div>

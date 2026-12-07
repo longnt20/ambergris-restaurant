@@ -8,6 +8,7 @@ import com.ambergris.ambergris.controller.CategoryController;
 import com.ambergris.ambergris.controller.CustomerController;
 import com.ambergris.ambergris.controller.EmployeeController;
 import com.ambergris.ambergris.controller.MenuItemController;
+import com.ambergris.ambergris.controller.KitchenController;
 import com.ambergris.ambergris.controller.OrderController;
 import com.ambergris.ambergris.controller.ReservationController;
 import com.ambergris.ambergris.controller.SessionController;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @ControllerAdvice(assignableTypes = {
         AccountController.class, AdminPageController.class, AuthPageController.class, BillController.class,
         CategoryController.class, CustomerController.class, EmployeeController.class, MenuItemController.class,
+        KitchenController.class,
         OrderController.class, ReservationController.class, SessionController.class, TableController.class
 })
 public class MvcExceptionHandler {

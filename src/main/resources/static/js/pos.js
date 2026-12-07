@@ -115,4 +115,40 @@
     if (mobileSubmit) mobileSubmit.disabled = true;
   });
   render();
+  const updateWaits = () => {
+    document.querySelectorAll('.pos-line-wait[data-ordered-at]').forEach(element => {
+      const orderedAt = new Date(element.dataset.orderedAt).getTime();
+      if (Number.isNaN(orderedAt)) return;
+      element.textContent = `${Math.max(0, Math.floor((Date.now() - orderedAt) / 60000))} phút chờ`;
+    });
+  };
+  updateWaits();
+  setInterval(updateWaits, 30000);
+  const rounds = document.getElementById('pos-rounds');
+  if (rounds) {
+    const refreshStatus = element('p', 'pos-refresh-status');
+    refreshStatus.setAttribute('role', 'status');
+    rounds.after(refreshStatus);
+    let loading = false;
+    const refreshRounds = async () => {
+      if (loading || document.hidden || rounds.contains(document.activeElement)) return;
+      loading = true;
+      try {
+        const response = await fetch(new URL('orders/rounds', document.baseURI), { cache: 'no-store' });
+        if (!response.ok) throw new Error('Không thể cập nhật trạng thái món.');
+        const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = fragment.getElementById('pos-rounds');
+        if (!next) throw new Error('Phiên đăng nhập đã hết hiệu lực. Vui lòng tải lại trang.');
+        if (!rounds.contains(document.activeElement)) rounds.replaceChildren(...next.children);
+        refreshStatus.textContent = '';
+        updateWaits();
+      } catch (error) {
+        refreshStatus.textContent = error.message || 'Không thể cập nhật trạng thái món.';
+      } finally {
+        loading = false;
+      }
+    };
+    setInterval(refreshRounds, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRounds(); });
+  }
 })();

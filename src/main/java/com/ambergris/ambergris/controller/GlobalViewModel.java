@@ -28,6 +28,11 @@ public class GlobalViewModel {
     @ModelAttribute("canBills")
     public boolean bills(Authentication authentication) { return canBills(authentication); }
 
+    @ModelAttribute("canKitchen")
+    public boolean kitchen(Authentication authentication) {
+        return canManage(authentication) || hasRole(authentication, "ROLE_KITCHEN");
+    }
+
     public static boolean canManage(Authentication authentication) {
         return hasRole(authentication, "ROLE_ADMIN") || hasRole(authentication, "ROLE_MANAGER");
     }

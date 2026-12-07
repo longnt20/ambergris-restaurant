@@ -36,6 +36,7 @@ import com.ambergris.ambergris.service.EmployeeService;
 import com.ambergris.ambergris.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -271,6 +272,17 @@ class AdminPagesTests {
     }
 
     @Test
+    void reservationActionFeedbackUsesSharedToast() throws Exception {
+        when(reservations.list(eq(null), eq(""), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
+        mvc.perform(get("/reservations").with(user("cashier").roles("CASHIER"))
+                .flashAttr("successMessage", "Đã hủy đặt bàn."))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-app-toast=\"success\"")))
+                .andExpect(content().string(containsString("Đã hủy đặt bàn.")));
+    }
+
+    @Test
     void invalidReservationKeepsModalAndInput() throws Exception {
         when(reservations.list(eq(null), eq(""), eq(1)))
                 .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
@@ -402,15 +414,24 @@ class AdminPagesTests {
                 "NUMBER_OF_PEOPLE", 4, "EMPLOYEE_NAME", "Lan", "TABLE_NAMES", "02"),
                 List.of(new OrderService.CategoryOption(2L, "Hải sản")),
                 List.of(new OrderService.MenuOption(5L, 2L, "Tôm hùm", "Tươi sống", new BigDecimal("2850000"), "KG")),
-                List.of(new OrderService.Round(10L, "06/12/2026 18:00", "CONFIRMED", null,
+                List.of(new OrderService.Round(10L, LocalDateTime.of(2026, 12, 6, 18, 0), "CONFIRMED", null,
                         List.of(line), new BigDecimal("5130000.00"), true)),
                 new BigDecimal("5130000.00"), true, false, true);
         when(orders.view(eq(7L), eq(""), eq(null), any())).thenReturn(view);
-        mvc.perform(get("/sessions/7/orders").with(user("waiter").roles("WAITER")))
+        mvc.perform(get("/sessions/7/orders").with(user("waiter").roles("WAITER"))
+                .flashAttr("successMessage", "Đã gửi bếp"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tôm hùm")))
                 .andExpect(content().string(containsString("5.130.000")))
+                .andExpect(content().string(containsString("Bàn 02")))
+                .andExpect(content().string(containsString("phút chờ")))
+                .andExpect(content().string(containsString("data-app-toast=\"success\"")))
+                .andExpect(content().string(containsString("id=\"pos-success\"")))
                 .andExpect(content().string(containsString("Gửi bếp")));
+        mvc.perform(get("/sessions/7/orders/rounds").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tôm hùm")))
+                .andExpect(content().string(containsString("pos-rounds")));
     }
 
     @Test
@@ -428,6 +449,48 @@ class AdminPagesTests {
                 .andExpect(status().is3xxRedirection());
         mvc.perform(post("/sessions/7/orders/10/cancel").with(user("kitchen").roles("KITCHEN")).with(csrf()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void kitchenBoardShowsTicketsAndProtectsTransitions() throws Exception {
+        var ticket = new OrderService.KitchenTicket(7L, 10L, 31L, "02", "Tôm hùm",
+                BigDecimal.ONE, "KG", "Ít cay", "Ra món nóng trước", "WAITING",
+                LocalDateTime.now().minusMinutes(12));
+        var preparing = new OrderService.KitchenTicket(7L, 10L, 32L, "02", "Hàu nướng",
+                BigDecimal.valueOf(2), "PLATE", null, null, "PREPARING",
+                LocalDateTime.now().minusMinutes(8));
+        var ready = new OrderService.KitchenTicket(8L, 11L, 33L, "VIP 01", "Cua hấp",
+                BigDecimal.ONE, "KG", null, null, "READY", LocalDateTime.now().minusMinutes(3));
+        when(orders.kitchenBoard()).thenReturn(new OrderService.KitchenBoard(
+                List.of(ticket), List.of(preparing), List.of(ready)));
+        mvc.perform(get("/kitchen").with(user("kitchen").roles("KITCHEN"))
+                .flashAttr("errorMessage", "Món đã đổi trạng thái"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tôm hùm")))
+                .andExpect(content().string(containsString("Bàn")))
+                .andExpect(content().string(containsString("phút chờ")))
+                .andExpect(content().string(containsString("data-app-toast=\"error\"")))
+                .andExpect(content().string(containsString("Món đã đổi trạng thái")))
+                .andExpect(content().string(containsString("Bắt đầu chế biến")))
+                .andExpect(content().string(containsString("Báo món sẵn sàng")))
+                .andExpect(content().string(containsString("Chờ nhân viên nhận món")));
+        mvc.perform(get("/kitchen/board").with(user("kitchen").roles("KITCHEN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tôm hùm")));
+        mvc.perform(get("/kitchen").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/kitchen/sessions/7/orders/10/items/31/status")
+                .with(user("kitchen").roles("KITCHEN")).param("target", "PREPARING"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/kitchen/sessions/7/orders/10/items/31/status")
+                .with(user("waiter").roles("WAITER")).with(csrf()).param("target", "PREPARING"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/kitchen/sessions/7/orders/10/items/31/status")
+                .with(user("kitchen").roles("KITCHEN")).with(csrf()).param("target", "PREPARING"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/kitchen/sessions/7/orders/10/items/31/status")
+                .with(user("kitchen").roles("KITCHEN")).with(csrf()).param("target", "SERVED"))
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test

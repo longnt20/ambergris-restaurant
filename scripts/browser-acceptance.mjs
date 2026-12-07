@@ -214,12 +214,27 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await evaluate('(() => { document.querySelector("#pos-order-form").requestSubmit(); return true; })()');
   await until('location.pathname.endsWith("/orders") && !!document.querySelector(".pos-round")');
+  if (!await evaluate('document.querySelectorAll(".pos-line-wait").length === 2 && document.querySelectorAll(".pos-line-context").length >= 4'))
+    throw new Error('POS does not show table, order time and wait minutes for each item');
   await shot('pos-submitted', 390, 844);
-  for (const target of ['PREPARING', 'READY', 'SERVED']) {
+  await navigate('/kitchen');
+  await until(`document.querySelectorAll('.kitchen-waiting .kitchen-ticket[data-session-id="${sessionId}"]').length === 2`);
+  await shot('kitchen-waiting');
+  await shot('kitchen-waiting', 390, 844);
+  for (const target of ['PREPARING', 'READY']) {
     for (let index = 0; index < 2; index++) {
-      await evaluate(`(() => { const f=[...document.querySelectorAll('.pos-item-status form')].find(form => form.querySelector('input[name="target"]')?.value===${JSON.stringify(target)}); if(!f) throw new Error('Missing item transition ${target}: '+[...document.querySelectorAll('.pos-item-status')].map(node=>node.textContent.trim()).join(' | ')); f.requestSubmit(); return true; })()`);
-      await until(`location.pathname.endsWith('/orders') && document.readyState === 'complete' && document.querySelectorAll('.pos-item-status').length === 2 && document.querySelectorAll('.pos-item-status form input[name="target"][value="${target}"]').length === ${1 - index}`);
+      const source = target === 'PREPARING' ? 'waiting' : 'preparing';
+      await evaluate(`(() => { const f=document.querySelector('.kitchen-${source} .kitchen-ticket[data-session-id="${sessionId}"] form'); if(!f) throw new Error('Missing kitchen transition ${target}'); f.requestSubmit(); return true; })()`);
+      await until(`location.pathname === '/kitchen' && document.readyState === 'complete' && document.querySelectorAll('.kitchen-${source} .kitchen-ticket[data-session-id="${sessionId}"]').length === ${1 - index}`);
     }
+  }
+  await shot('kitchen-ready');
+  await navigate(`/sessions/${sessionId}/orders`);
+  if (!await evaluate('document.querySelectorAll(".pos-item-status form input[name=target][value=SERVED]").length === 2'))
+    throw new Error('POS did not receive the ready items');
+  for (let index = 0; index < 2; index++) {
+    await evaluate('(() => { const f=document.querySelector(".pos-item-status form input[name=target][value=SERVED]")?.form; if(!f) throw new Error("Ready item unavailable in POS"); f.requestSubmit(); return true; })()');
+    await until(`location.pathname.endsWith('/orders') && document.readyState === 'complete' && document.querySelectorAll('.pos-item-status form input[name="target"][value="SERVED"]').length === ${1 - index}`);
   }
   await shot('pos-served');
   await navigate(`/sessions/${sessionId}/bill/new`);

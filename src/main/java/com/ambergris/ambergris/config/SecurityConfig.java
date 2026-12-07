@@ -25,6 +25,7 @@ public class SecurityConfig {
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/vendor/**", "/favicon.ico", "/login", "/register", "/error").permitAll()
                         .requestMatchers("/api/test-db").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/**").denyAll()
+                        .requestMatchers("/kitchen", "/kitchen/**").hasAnyRole("ADMIN", "MANAGER", "KITCHEN")
                         .requestMatchers("/users", "/users/**").hasRole("ADMIN")
                         .requestMatchers("/employees", "/employees/**", "/reports", "/reports/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/categories/new", "/categories/*/edit", "/menu-items/new", "/menu-items/*/edit", "/customers/new", "/customers/*/edit").hasAnyRole("ADMIN", "MANAGER")

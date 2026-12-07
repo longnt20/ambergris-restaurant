@@ -7,8 +7,6 @@
   <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
     <main class="page" id="main">
       <div class="page-header"><div><h1>Phiên phục vụ</h1><p>Theo dõi bàn đang phục vụ và lịch sử phiên gần đây.</p></div></div>
-      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
-      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
       <section class="card card-body session-toolbar" aria-label="Lọc và mở phiên">
         <nav class="session-tabs" aria-label="Trạng thái phiên">
           <a th:classappend="${view == 'active'} ? ' is-active'" th:href="@{/sessions(view='active')}">Đang hoạt động</a>

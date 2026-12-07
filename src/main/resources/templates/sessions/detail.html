@@ -6,8 +6,6 @@
   <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
     <main class="page" id="main">
       <div class="page-header"><div><a th:href="@{/sessions}">← Phiên phục vụ</a><h1 th:text="${title}">Chi tiết phiên</h1><p>Theo dõi bàn, lượt gọi món và hóa đơn của phiên.</p></div></div>
-      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
-      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
       <section class="card card-body session-detail-summary">
         <div><span class="badge" th:attr="data-tone=${detail.session.get('STATUS') == 'ACTIVE' ? 'warning' : 'success'}" th:text="${#messages.msgOrNull('value.' + detail.session.get('STATUS')) ?: detail.session.get('STATUS')}">Trạng thái</span><h2 th:text="'#SS-' + ${detail.session.get('SESSION_ID')}">Phiên</h2></div>
         <div class="session-card-facts"><div><span>Số khách</span><strong th:text="${detail.session.get('NUMBER_OF_PEOPLE')}">0</strong></div><div><span>Nhân viên</span><strong th:text="${detail.session.get('EMPLOYEE_NAME')}">Nhân viên</strong></div><div><span>Khách đặt bàn</span><strong th:text="${detail.session.get('CUSTOMER_NAME') == null ? 'Khách vãng lai' : detail.session.get('CUSTOMER_NAME')}">Khách</strong></div><div><span>Đặt bàn</span><strong th:text="${detail.session.get('RESERVATION_ID') == null ? 'Không có' : '#' + detail.session.get('RESERVATION_ID')}">Đặt bàn</strong></div></div>

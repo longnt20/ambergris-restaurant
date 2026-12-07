@@ -31,6 +31,9 @@
 <a class="nav-link" th:classappend="${active == 'orders'} ? ' active'" th:href="@{/orders}">
 <i class="bi bi-basket nav-icon" aria-hidden="true">
 </i>Gọi món</a>
+<a class="nav-link" th:if="${canKitchen}" th:classappend="${active == 'kitchen'} ? ' active'" th:href="@{/kitchen}">
+<i class="bi bi-fire nav-icon" aria-hidden="true">
+</i>Màn hình bếp</a>
 <a class="nav-link" th:if="${canBills}" th:classappend="${active == 'bills'} ? ' active'" th:href="@{/bills}">
 <i class="bi bi-receipt nav-icon" aria-hidden="true">
 </i>Hóa đơn và thanh toán</a>

@@ -53,18 +53,31 @@
       main.focus();
     });
   }
-  document.querySelectorAll('form').forEach(form => {
-    form.addEventListener('submit', event => {
-      if (form.dataset.confirm && !confirmedForms.has(form)) {
-        event.preventDefault();
-        confirmAction(form);
-        return;
-      }
-      confirmedForms.delete(form);
-      if (!event.defaultPrevented && form.hasAttribute('data-prevent-double-submit')) {
-        const submit = form.querySelector('[type=submit]');
-        if (submit) submit.disabled = true;
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.dataset.confirm && !confirmedForms.has(form)) {
+      event.preventDefault();
+      confirmAction(form);
+      return;
+    }
+    confirmedForms.delete(form);
+    if (!event.defaultPrevented && form.hasAttribute('data-prevent-double-submit')) {
+      const submit = form.querySelector('[type=submit]');
+      if (submit) submit.disabled = true;
+    }
+  });
+  const showFlashToasts = () => {
+    document.querySelectorAll('[data-app-toast]').forEach(element => {
+      const error = element.dataset.appToast === 'error';
+      if (window.bootstrap?.Toast) {
+        bootstrap.Toast.getOrCreateInstance(element, { autohide: !error, delay: 5500 }).show();
+      } else {
+        element.classList.add('show');
+        element.querySelector('[data-bs-dismiss="toast"]')?.addEventListener('click', () => element.remove());
       }
     });
-  });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showFlashToasts, { once: true });
+  else showFlashToasts();
 })();

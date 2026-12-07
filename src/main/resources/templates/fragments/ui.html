@@ -9,8 +9,6 @@
     <strong th:text="${title}">Không có dữ liệu</strong>
     <span th:text="${description}">Thử lại sau.</span>
   </div>
-  <div class="notice" th:fragment="toast(message)" role="status" aria-live="polite" th:text="${message}">Đã lưu.</div>
-  <div th:fragment="feedback"><div class="notice" role="status" th:if="${successMessage}" th:text="${successMessage}"></div><div class="notice notice-warning" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div></div>
   <div class="notice notice-warning" th:fragment="error(message)" role="alert" th:text="${message}">Có lỗi xảy ra.</div>
   <section class="card card-body" th:fragment="chartCard(title, description, canvasId, empty)" aria-label="Biểu đồ"><h3 class="section-title" th:text="${title}">Biểu đồ</h3><p class="cell-subtitle" th:text="${description}"></p><p class="chart-empty" th:if="${empty}">Chưa có dữ liệu trong khoảng ngày đã chọn.</p><div style="height:300px" th:unless="${empty}"><canvas th:id="${canvasId}" th:attr="aria-label=${title}" role="img"></canvas></div></section>
   <span class="badge" th:fragment="statusBadge(label,tone)" th:attr="data-tone=${tone}" th:text="${label}">Trạng thái</span>

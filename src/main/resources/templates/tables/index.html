@@ -15,8 +15,6 @@
           <a class="btn btn-primary" th:if="${canManageTables}" th:href="@{/tables/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm bàn mới</a>
         </div>
       </div>
-      <div class="notice" th:if="${successMessage}" th:text="${successMessage}"></div>
-      <div class="notice notice-warning" th:if="${errorMessage}" th:text="${errorMessage}"></div>
       <div class="notice notice-warning" th:if="${snapshot.error != null}" th:text="${snapshot.error}">Chưa thể đọc dữ liệu.</div>
       <div th:if="${snapshot.error == null}">
         <form class="table-map-filters card" method="get" th:action="@{/tables}">
@@ -33,7 +31,6 @@
           </div>
           <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i>Lọc bàn</button>
           <a class="table-map-clear" th:if="${!snapshot.query.isBlank() or !selectedArea.isBlank()}" th:href="@{/tables}">Xóa lọc</a>
-          <span class="table-map-count" th:text="${snapshot.count} + ' bàn phù hợp'">0 bàn phù hợp</span>
         </form>
         <nav class="table-area-chips" aria-label="Lọc nhanh theo khu vực">
           <a th:href="@{/tables(q=${snapshot.query})}" th:classappend="${selectedArea.isBlank()} ? ' is-active'">Tất cả</a>

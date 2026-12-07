@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${title})}"></head>
+<body>
+<div class="app-shell"><div class="overlay" aria-hidden="true"></div>
+  <aside th:replace="~{fragments/sidebar :: sidebar('kitchen')}"></aside>
+  <div class="app-main"><header th:replace="~{fragments/header :: header(${title})}"></header>
+    <main class="page kitchen-page" id="main">
+      <div class="page-header kitchen-heading"><div><p class="kitchen-eyebrow">VẬN HÀNH NHÀ HÀNG</p><h1>Màn hình bếp</h1><p>Món mới từ POS sẽ xuất hiện tại cột Chờ chế biến. Bảng tự cập nhật mỗi 15 giây.</p></div><a class="btn btn-outline" th:href="@{/kitchen}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Làm mới</a></div>
+      <p class="kitchen-connection" id="kitchen-connection" role="status" aria-live="polite"></p>
+      <section id="kitchen-board" class="kitchen-board" th:fragment="board" aria-label="Các món bếp đang xử lý">
+        <div class="kitchen-column kitchen-waiting"><header><div><span class="kitchen-column-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span><div><h2>Chờ chế biến</h2><p>Món hôm nay trước, theo giờ gọi</p></div></div><strong th:text="${board.waiting.size()}">0</strong></header><div class="kitchen-column-body"><p class="kitchen-empty" th:if="${board.waiting.isEmpty()}">Chưa có món chờ chế biến.</p><th:block th:each="ticket : ${board.waiting}"><th:block th:replace="~{kitchen/ticket :: ticket(${ticket}, 'Bắt đầu chế biến', 'PREPARING')}"></th:block></th:block></div></div>
+        <div class="kitchen-column kitchen-preparing"><header><div><span class="kitchen-column-icon"><i class="bi bi-fire" aria-hidden="true"></i></span><div><h2>Đang chế biến</h2><p>Cập nhật khi món hoàn tất</p></div></div><strong th:text="${board.preparing.size()}">0</strong></header><div class="kitchen-column-body"><p class="kitchen-empty" th:if="${board.preparing.isEmpty()}">Chưa có món đang chế biến.</p><th:block th:each="ticket : ${board.preparing}"><th:block th:replace="~{kitchen/ticket :: ticket(${ticket}, 'Báo món sẵn sàng', 'READY')}"></th:block></th:block></div></div>
+        <div class="kitchen-column kitchen-ready"><header><div><span class="kitchen-column-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span><div><h2>Sẵn sàng phục vụ</h2><p>Nhân viên phục vụ nhận món</p></div></div><strong th:text="${board.ready.size()}">0</strong></header><div class="kitchen-column-body"><p class="kitchen-empty" th:if="${board.ready.isEmpty()}">Chưa có món chờ phục vụ.</p><th:block th:each="ticket : ${board.ready}"><th:block th:replace="~{kitchen/ticket :: ticket(${ticket}, null, null)}"></th:block></th:block></div></div>
+      </section>
+      <p class="kitchen-footnote">Thời gian chờ tính từ khi nhân viên gửi lượt gọi món trên POS. Món biến mất khỏi bảng sau khi được phục vụ hoặc hủy.</p>
+    </main><footer th:replace="~{fragments/footer :: footer}"></footer></div>
+</div>
+<script th:src="@{/js/app.js}"></script><script th:src="@{/js/kitchen.js}"></script>
+</body></html>

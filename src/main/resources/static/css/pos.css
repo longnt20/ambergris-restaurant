@@ -53,6 +53,8 @@
 .pos-item-status{display:grid;justify-items:end;gap:4px;font-size:11px;white-space:nowrap}
 .pos-item-status form button,.pos-round-bottom form button{border:0;background:none;color:#1c242b;font-weight:600;text-decoration:underline;font-size:11px;padding:4px;cursor:pointer}
 .pos-item-status .pos-danger,.pos-round-bottom .pos-danger{color:#93000b}
+.pos-item-copy{min-width:0}.pos-line-context{display:block;font-size:11px;color:#64717b}.pos-line-wait{display:inline-block;margin-top:6px;padding:4px 8px;border-radius:999px;background:#fff0eb;color:#a34129;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.pos-refresh-status:empty{display:none}.pos-refresh-status{margin:0;padding:0 20px 14px;color:#9a5800;font-size:12px}
 .pos-round-bottom{border-top:1px solid #dce3ea;padding-top:10px}
 .pos-mobile-checkout{display:none}
 @media(max-width:1200px){.pos-workspace{grid-template-columns:minmax(0,1fr) minmax(340px,1fr)}}

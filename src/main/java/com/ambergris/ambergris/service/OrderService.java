@@ -8,8 +8,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,10 +40,22 @@ public class OrderService {
         public String priceText() { return money(unitPrice); }
         public String totalText() { return money(total); }
     }
-    public record Round(long id, String time, String status, String note,
+    public record Round(long id, LocalDateTime orderedAt, String status, String note,
                         List<OrderedLine> items, BigDecimal total, boolean cancelable) {
         public String totalText() { return money(total); }
+        public String time() { return DATE_TIME.format(orderedAt); }
+        public String orderedAtIso() { return orderedAt.atZone(RESTAURANT_ZONE).toOffsetDateTime().toString(); }
+        public long waitMinutes() { return elapsedMinutes(orderedAt); }
     }
+    public record KitchenTicket(long sessionId, long orderId, long itemId, String tableNames,
+                                String name, BigDecimal quantity, String unit, String note,
+                                String orderNote, String status, LocalDateTime orderedAt) {
+        public String time() { return DATE_TIME.format(orderedAt); }
+        public String orderedAtIso() { return orderedAt.atZone(RESTAURANT_ZONE).toOffsetDateTime().toString(); }
+        public long waitMinutes() { return elapsedMinutes(orderedAt); }
+    }
+    public record KitchenBoard(List<KitchenTicket> waiting, List<KitchenTicket> preparing,
+                               List<KitchenTicket> ready) {}
     public record View(Map<String, Object> session, List<CategoryOption> categories,
                        List<MenuOption> menu, List<Round> rounds, BigDecimal previousTotal,
                        boolean canSubmit, boolean canKitchen, boolean canServe) {
@@ -47,6 +64,7 @@ public class OrderService {
     public record PlacedOrder(long id, BigDecimal total) {}
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("9999999.999");
     private final OrderRepository orders;
     private final SessionService sessions;
@@ -78,7 +96,7 @@ public class OrderService {
             previousTotal = previousTotal.add(total);
             boolean cancelable = Set.of("PENDING", "CONFIRMED").contains(order.get("STATUS"))
                     && !lines.isEmpty() && lines.stream().allMatch(line -> "WAITING".equals(line.status()));
-            rounds.add(new Round(orderId, DATE_TIME.format(((Timestamp) order.get("ORDER_TIME")).toLocalDateTime()),
+            rounds.add(new Round(orderId, ((Timestamp) order.get("ORDER_TIME")).toLocalDateTime(),
                     (String) order.get("STATUS"), (String) order.get("NOTE"), lines, total, cancelable));
         }
         boolean elevated = hasRole(authentication, "ROLE_ADMIN", "ROLE_MANAGER");
@@ -90,6 +108,31 @@ public class OrderService {
         return new View(session, categories, menu, rounds, previousTotal, open && (elevated || own),
                 open && hasRole(authentication, "ROLE_ADMIN", "ROLE_MANAGER", "ROLE_KITCHEN"),
                 open && (elevated || own));
+    }
+
+    public KitchenBoard kitchenBoard() {
+        List<KitchenTicket> waiting = new ArrayList<>();
+        List<KitchenTicket> preparing = new ArrayList<>();
+        List<KitchenTicket> ready = new ArrayList<>();
+        for (OrderRepository.KitchenRow row : orders.kitchenItems()) {
+            KitchenTicket ticket = new KitchenTicket(row.sessionId(), row.orderId(), row.itemId(),
+                    row.tableNames(), row.name(), row.quantity(), row.unit(), row.note(),
+                    row.orderNote(), row.status(), row.orderedAt().toLocalDateTime());
+            switch (row.status()) {
+                case "WAITING" -> waiting.add(ticket);
+                case "PREPARING" -> preparing.add(ticket);
+                case "READY" -> ready.add(ticket);
+                default -> throw new IllegalStateException("Trạng thái món không hợp lệ trong bảng bếp.");
+            }
+        }
+        LocalDate today = LocalDate.now(RESTAURANT_ZONE);
+        Comparator<KitchenTicket> byPriority = Comparator
+                .comparing((KitchenTicket ticket) -> !ticket.orderedAt().toLocalDate().equals(today))
+                .thenComparing(KitchenTicket::orderedAt).thenComparingLong(KitchenTicket::itemId);
+        waiting.sort(byPriority);
+        preparing.sort(byPriority);
+        ready.sort(byPriority);
+        return new KitchenBoard(waiting, preparing, ready);
     }
 
     @Transactional
@@ -220,6 +263,10 @@ public class OrderService {
     }
 
     private static String optional(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
+    private static long elapsedMinutes(LocalDateTime orderedAt) {
+        return Math.max(0, Duration.between(orderedAt, LocalDateTime.now(RESTAURANT_ZONE)).toMinutes());
+    }
 
     private static String money(BigDecimal amount) {
         return NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(amount) + " ₫";
