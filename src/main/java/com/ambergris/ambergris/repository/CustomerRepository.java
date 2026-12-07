@@ -1,6 +1,7 @@
 package com.ambergris.ambergris.repository;
 
 import java.util.Optional;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -17,8 +18,19 @@ public class CustomerRepository {
                 .stream().findFirst();
     }
 
-    public void create(String name, String phone, String email) {
-        jdbc.update("INSERT INTO CUSTOMERS (FULL_NAME, PHONE, EMAIL) VALUES (?, ?, ?)", name, phone, email);
+    public Long create(String name, String phone, String email) {
+        GeneratedKeyHolder key = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var statement = connection.prepareStatement(
+                    "INSERT INTO CUSTOMERS (FULL_NAME, PHONE, EMAIL) VALUES (?, ?, ?)",
+                    new String[]{"CUSTOMER_ID"});
+            statement.setString(1, name);
+            statement.setString(2, phone);
+            statement.setString(3, email);
+            return statement;
+        }, key);
+        Number id = key.getKey();
+        return id == null ? null : id.longValue();
     }
 
     public int update(long id, String name, String phone, String email) {

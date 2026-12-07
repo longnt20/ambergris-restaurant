@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog id="reservation-create-dialog" class="reservation-modal" th:fragment="modal"
+        aria-labelledby="reservation-dialog-title" th:attr="data-open-on-load=${openReservationModal == true}">
+  <div class="reservation-modal-heading">
+    <div><span class="reservation-modal-kicker">ĐẶT BÀN</span><h2 id="reservation-dialog-title">Đặt bàn mới</h2>
+      <p>Chọn khách, thời gian và bàn. Hệ thống sẽ kiểm tra sức chứa và lịch trùng khi lưu.</p></div>
+    <button type="button" class="reservation-modal-close" data-close-reservation aria-label="Đóng form đặt bàn"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+  <form id="reservation-create-form" th:object="${form}" th:action="@{/reservations}" method="post" data-prevent-double-submit>
+    <div class="reservation-modal-content">
+      <div class="notice notice-warning" role="alert" th:each="error : ${#fields.globalErrors()}" th:text="${error}">Lỗi dữ liệu.</div>
+      <input type="hidden" th:field="*{customerMode}">
+      <section class="reservation-section" aria-labelledby="reservation-customer-title">
+        <div class="reservation-section-heading"><span class="reservation-step">01</span><h3 id="reservation-customer-title">Thông tin khách hàng</h3></div>
+        <div class="reservation-customer-tabs" role="tablist" aria-label="Loại khách hàng">
+          <button type="button" id="existing-customer-tab" role="tab" aria-controls="existing-customer-panel"
+                  aria-selected="true" data-customer-mode="EXISTING">Khách hàng cũ</button>
+          <button type="button" id="new-customer-tab" role="tab" aria-controls="new-customer-panel"
+                  aria-selected="false" data-customer-mode="NEW">Khách hàng mới</button>
+        </div>
+        <div id="existing-customer-panel" role="tabpanel" aria-labelledby="existing-customer-tab" data-customer-panel="EXISTING">
+          <div class="field"><label for="customer-search">Tìm khách hàng</label>
+            <input id="customer-search" type="search" placeholder="Nhập tên hoặc số điện thoại" autocomplete="off" data-customer-search>
+          </div>
+          <div class="field reservation-customer-choice"><label for="customer">Chọn khách hàng *</label>
+            <select id="customer" th:field="*{customerId}" data-customer-select>
+              <option value="">Chọn khách hàng</option>
+              <option th:each="customer : ${customerOptions}" th:value="${customer.get('CUSTOMER_ID')}"
+                      th:text="${customer.get('FULL_NAME') + (customer.get('PHONE') == null ? '' : ' · ' + customer.get('PHONE'))}">Khách hàng</option>
+            </select>
+            <small class="field-error" th:if="${#fields.hasErrors('customerId')}" th:errors="*{customerId}">Lỗi</small>
+            <small data-customer-count aria-live="polite"></small>
+          </div>
+        </div>
+        <div id="new-customer-panel" role="tabpanel" aria-labelledby="new-customer-tab" data-customer-panel="NEW" hidden>
+          <div class="field"><label for="new-customer-name">Họ và tên *</label>
+            <input id="new-customer-name" type="text" th:field="*{newCustomerName}" maxlength="100" autocomplete="name">
+            <small class="field-error" th:if="${#fields.hasErrors('newCustomerName')}" th:errors="*{newCustomerName}">Lỗi</small>
+          </div>
+          <div class="form-two reservation-customer-contact">
+            <div class="field"><label for="new-customer-phone">Số điện thoại</label>
+              <input id="new-customer-phone" type="tel" th:field="*{newCustomerPhone}" maxlength="20" autocomplete="tel">
+              <small class="field-error" th:if="${#fields.hasErrors('newCustomerPhone')}" th:errors="*{newCustomerPhone}">Lỗi</small>
+            </div>
+            <div class="field"><label for="new-customer-email">Email</label>
+              <input id="new-customer-email" type="email" th:field="*{newCustomerEmail}" maxlength="100" autocomplete="email">
+              <small class="field-error" th:if="${#fields.hasErrors('newCustomerEmail')}" th:errors="*{newCustomerEmail}">Lỗi</small>
+            </div>
+          </div>
+          <p class="reservation-help">Khách mới sẽ được lưu cùng đặt bàn. Nếu đặt bàn không thành công, thông tin khách cũng không được lưu.</p>
+        </div>
+      </section>
+      <section class="reservation-section" aria-labelledby="reservation-time-title">
+        <div class="reservation-section-heading"><span class="reservation-step">02</span><h3 id="reservation-time-title">Thời gian và số khách</h3></div>
+        <div class="form-two">
+          <div class="field"><label for="arrival">Giờ đến *</label><input id="arrival" type="datetime-local" th:field="*{arrivalTime}" required>
+            <small class="field-error" th:if="${#fields.hasErrors('arrivalTime')}" th:errors="*{arrivalTime}">Lỗi</small></div>
+          <div class="field"><label for="end">Kết thúc dự kiến *</label><input id="end" type="datetime-local" th:field="*{expectedEndTime}" required>
+            <small class="field-error" th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}">Lỗi</small></div>
+        </div>
+        <div class="field reservation-people"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required>
+          <small class="field-error" th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}">Lỗi</small></div>
+      </section>
+      <section class="reservation-section" aria-labelledby="reservation-table-title">
+        <div class="reservation-section-heading"><span class="reservation-step">03</span><h3 id="reservation-table-title">Chọn bàn</h3></div>
+        <p class="reservation-help">Có thể chọn nhiều bàn. Lịch bận được kiểm tra khi lưu.</p>
+        <div class="reservation-table-options">
+          <label class="reservation-table-option" th:each="table : ${tableOptions}">
+            <input type="checkbox" th:field="*{tableIds}" th:value="${table.get('TABLE_ID')}">
+            <span><strong th:text="'Bàn ' + ${table.get('TABLE_NUMBER')}">Bàn 01</strong>
+              <small th:text="${table.get('AREA') + ' · ' + table.get('CAPACITY') + ' chỗ'}">Khu vực · 4 chỗ</small></span>
+          </label>
+        </div>
+      </section>
+      <div class="field reservation-note"><label for="note">Ghi chú</label><textarea id="note" th:field="*{note}" rows="2" maxlength="500"></textarea>
+        <small class="field-error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}">Lỗi</small></div>
+    </div>
+    <div class="reservation-modal-footer"><button class="btn btn-outline" type="button" data-close-reservation>Hủy</button>
+      <button class="btn btn-primary" type="submit">Tạo đặt bàn</button></div>
+  </form>
+</dialog>
+</body>
+</html>

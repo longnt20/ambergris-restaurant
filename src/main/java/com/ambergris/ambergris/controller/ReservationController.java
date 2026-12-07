@@ -24,42 +24,36 @@ public class ReservationController {
     @GetMapping("/reservations")
     public String index(@RequestParam(required = false) LocalDate date, @RequestParam(defaultValue = "") String status,
                         @RequestParam(defaultValue = "1") int page, Authentication authentication, Model model) {
-        model.addAttribute("title", "Quản lý đặt bàn");
-        model.addAttribute("date", date);
-        model.addAttribute("status", status);
-        model.addAttribute("reservations", reservations.list(date, status, page));
-        model.addAttribute("canReserve", authentication != null && authentication.getAuthorities().stream().anyMatch(
-                authority -> java.util.Set.of("ROLE_ADMIN", "ROLE_MANAGER", "ROLE_WAITER").contains(authority.getAuthority())));
-        return "reservations/index";
+        model.addAttribute("form", new ReservationForm());
+        return indexView(date, status, page, authentication, model);
     }
 
     @GetMapping("/reservations/new")
-    public String newForm(Model model, @RequestParam(required = false) Long tableId) {
-        model.addAttribute("title", "Đặt bàn mới");
+    public String newForm(Model model, Authentication authentication, @RequestParam(required = false) Long tableId) {
         ReservationForm form = new ReservationForm();
         if (tableId != null) form.setTableIds(java.util.List.of(tableId));
         model.addAttribute("form", form);
-        options(model);
-        return "reservations/form";
+        model.addAttribute("openReservationModal", true);
+        return indexView(null, "", 1, authentication, model);
     }
 
     @PostMapping("/reservations")
     public String create(@Valid @ModelAttribute("form") ReservationForm form, BindingResult errors,
-                         Model model, RedirectAttributes redirect) {
+                         Model model, RedirectAttributes redirect, Authentication authentication) {
         if (!errors.hasErrors()) {
             try {
                 long id = reservations.create(form);
                 redirect.addFlashAttribute("successMessage", "Đã tạo đặt bàn #" + id + ".");
                 return "redirect:/reservations";
             } catch (ReservationService.ReservationConflictException ex) {
-                errors.reject("conflict", ex.getMessage());
+                if (ex.field() != null) errors.rejectValue(ex.field(), ex.code(), ex.getMessage());
+                else errors.reject("conflict", ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.reject("database", "Không thể lưu đặt bàn do ràng buộc dữ liệu. Vui lòng kiểm tra lại thông tin.");
             }
         }
-        model.addAttribute("title", "Đặt bàn mới");
-        options(model);
-        return "reservations/form";
+        model.addAttribute("openReservationModal", true);
+        return indexView(null, "", 1, authentication, model);
     }
 
     @GetMapping("/reservations/{id}/edit")
@@ -80,7 +74,8 @@ public class ReservationController {
                 redirect.addFlashAttribute("successMessage", "Đã cập nhật đặt bàn #" + id + ".");
                 return "redirect:/reservations";
             } catch (ReservationService.ReservationConflictException ex) {
-                errors.reject("conflict", ex.getMessage());
+                if (ex.field() != null) errors.rejectValue(ex.field(), ex.code(), ex.getMessage());
+                else errors.reject("conflict", ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.reject("database", "Không thể lưu đặt bàn do ràng buộc dữ liệu. Vui lòng kiểm tra lại thông tin.");
             }
@@ -114,5 +109,17 @@ public class ReservationController {
     private void options(Model model) {
         model.addAttribute("customerOptions", reservations.customers());
         model.addAttribute("tableOptions", reservations.tables());
+    }
+
+    private String indexView(LocalDate date, String status, int page, Authentication authentication, Model model) {
+        model.addAttribute("title", "Quản lý đặt bàn");
+        model.addAttribute("date", date);
+        model.addAttribute("status", status);
+        model.addAttribute("reservations", reservations.list(date, status, page));
+        boolean canReserve = authentication != null && authentication.getAuthorities().stream().anyMatch(
+                authority -> java.util.Set.of("ROLE_ADMIN", "ROLE_MANAGER", "ROLE_WAITER").contains(authority.getAuthority()));
+        model.addAttribute("canReserve", canReserve);
+        if (canReserve) options(model);
+        return "reservations/index";
     }
 }

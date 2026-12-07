@@ -32,9 +32,16 @@ public class CustomerService {
 
     @Transactional
     public void create(CustomerForm form) {
+        createReturningId(form);
+    }
+
+    @Transactional
+    public long createReturningId(CustomerForm form) {
         checkUnique(form, null);
         try {
-            customers.create(form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()));
+            Long id = customers.create(form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()));
+            if (id == null) throw new IllegalStateException("Oracle không trả về mã khách hàng.");
+            return id;
         } catch (DataIntegrityViolationException ex) {
             throw contactConflict(ex);
         }

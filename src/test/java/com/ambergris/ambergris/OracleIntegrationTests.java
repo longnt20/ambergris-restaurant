@@ -52,6 +52,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Run explicitly against a disposable or development Oracle schema with -Dambergris.oracle.it=true. */
 @SpringBootTest
@@ -73,6 +76,7 @@ class OracleIntegrationTests {
     @Autowired OracleUserDetailsService users;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired AccountPasswordResetService passwordReset;
+    @Autowired PlatformTransactionManager transactionManager;
     @Autowired MockMvc mvc;
 
     @Test
@@ -228,6 +232,45 @@ class OracleIntegrationTests {
         assertTrue(reservations.list(arrival.toLocalDate(), "CONFIRMED", 1).rows().stream().anyMatch(row -> row.id() == id));
         reservations.changeStatus(id, "CANCELLED");
         assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, id));
+    }
+
+    @Test
+    void newCustomerAndReservationCommitTogetherOrRollBackTogether() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        int number = 800000000 + Math.floorMod(UUID.randomUUID().hashCode(), 100000000);
+        TableForm table = new TableForm();
+        table.setTableNumber(number);
+        table.setCapacity(4);
+        table.setArea("IT");
+        tables.create(table);
+        long tableId = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, number);
+
+        ReservationForm form = new ReservationForm();
+        form.setCustomerMode("NEW");
+        form.setNewCustomerName("IT Khách mới " + marker);
+        form.setNewCustomerPhone("09" + Math.floorMod(UUID.randomUUID().hashCode(), 100000000));
+        form.setArrivalTime(LocalDateTime.of(2036, 1, 1, 18, 0));
+        form.setExpectedEndTime(form.getArrivalTime().plusHours(2));
+        form.setNumberOfPeople(2);
+        form.setTableIds(List.of(tableId));
+        long reservationId = reservations.create(form);
+        long customerId = jdbc.queryForObject("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE PHONE=?", Long.class,
+                form.getNewCustomerPhone());
+        assertEquals(customerId, reservations.find(reservationId).getCustomerId());
+
+        ReservationForm invalid = new ReservationForm();
+        invalid.setCustomerMode("NEW");
+        invalid.setNewCustomerName("IT Rollback " + marker);
+        invalid.setNewCustomerEmail("rollback-" + marker + "@example.invalid");
+        invalid.setArrivalTime(form.getArrivalTime().plusDays(1));
+        invalid.setExpectedEndTime(invalid.getArrivalTime().plusHours(2));
+        invalid.setNumberOfPeople(2);
+        TransactionTemplate isolated = new TransactionTemplate(transactionManager);
+        isolated.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        assertThrows(ReservationService.ReservationConflictException.class,
+                () -> isolated.execute(status -> reservations.create(invalid)));
+        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM CUSTOMERS WHERE EMAIL=?", Long.class,
+                invalid.getNewCustomerEmail()));
     }
 
     @Test

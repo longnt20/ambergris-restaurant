@@ -243,12 +243,59 @@ class AdminPagesTests {
 
     @Test
     void waiterCanOpenReservationForm() throws Exception {
+        when(reservations.list(eq(null), eq(""), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
         when(reservations.customers()).thenReturn(List.of(Map.of("CUSTOMER_ID", 1L, "FULL_NAME", "Nguyễn An", "PHONE", "0901234567")));
         when(reservations.tables()).thenReturn(List.of(Map.of("TABLE_ID", 2L, "TABLE_NUMBER", "02", "CAPACITY", 4, "AREA", "Tầng 1")));
-        mvc.perform(get("/reservations/new").with(user("waiter").roles("WAITER")))
+        mvc.perform(get("/reservations/new").param("tableId", "2").with(user("waiter").roles("WAITER")))
                 .andExpect(status().isOk())
+                .andExpect(view().name("reservations/index"))
+                .andExpect(content().string(containsString("reservation-create-dialog")))
+                .andExpect(content().string(containsString("Khách hàng mới")))
+                .andExpect(content().string(containsString("Nhập tên hoặc số điện thoại")))
                 .andExpect(content().string(containsString("Nguyễn An")))
-                .andExpect(content().string(containsString("Bàn 02")));
+                .andExpect(content().string(containsString("Bàn 02")))
+                .andExpect(content().string(containsString("checked=\"checked\"")));
+    }
+
+    @Test
+    void invalidReservationKeepsModalAndInput() throws Exception {
+        when(reservations.list(eq(null), eq(""), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
+        mvc.perform(post("/reservations").with(user("waiter").roles("WAITER")).with(csrf())
+                        .param("customerMode", "NEW").param("newCustomerName", "Khách thử"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("reservations/index"))
+                .andExpect(content().string(containsString("data-open-on-load=\"true\"")))
+                .andExpect(content().string(containsString("name=\"newCustomerName\" value=\"Kh&aacute;ch thử\"")));
+    }
+
+    @Test
+    void newCustomerContactConflictAppearsInsideModal() throws Exception {
+        when(reservations.list(eq(null), eq(""), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
+        when(reservations.create(any())).thenThrow(
+                new ReservationService.ReservationConflictException("newCustomerPhone", "Số điện thoại đã được sử dụng."));
+        mvc.perform(post("/reservations").with(user("waiter").roles("WAITER")).with(csrf())
+                        .param("customerMode", "NEW").param("newCustomerName", "Khách thử")
+                        .param("newCustomerPhone", "0901234567")
+                        .param("arrivalTime", "2036-01-01T18:00")
+                        .param("expectedEndTime", "2036-01-01T20:00")
+                        .param("numberOfPeople", "2").param("tableIds", "2"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("reservations/index"))
+                .andExpect(content().string(containsString("Số điện thoại đã được sử dụng.")))
+                .andExpect(content().string(containsString("data-open-on-load=\"true\"")));
+    }
+
+    @Test
+    void cashierDoesNotSeeReservationCreateModal() throws Exception {
+        when(reservations.list(eq(null), eq(""), eq(1)))
+                .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
+        mvc.perform(get("/reservations").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("id=\"reservation-create-dialog\""))))
+                .andExpect(content().string(not(containsString("data-open-reservation"))));
     }
 
     @Test

@@ -57,6 +57,7 @@ class M12BrowserOracleTests {
             tableId = requiredId("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", tableNumber);
             CustomerForm customer = new CustomerForm();
             customer.setFullName("IT M12 " + marker);
+            customer.setPhone("09" + Math.floorMod(UUID.randomUUID().hashCode(), 100000000));
             customer.setEmail("m12-browser-" + marker + "@example.invalid");
             customers.create(customer);
             customerId = requiredId("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE EMAIL=?", customer.getEmail());
@@ -75,6 +76,7 @@ class M12BrowserOracleTests {
             environment.put("AMBERGRIS_BROWSER_USER", username);
             environment.put("AMBERGRIS_BROWSER_PASSWORD", password);
             environment.put("AMBERGRIS_BROWSER_CUSTOMER", String.valueOf(customerId));
+            environment.put("AMBERGRIS_BROWSER_CUSTOMER_PHONE", customer.getPhone());
             environment.put("AMBERGRIS_BROWSER_TABLE_ID", String.valueOf(tableId));
             environment.put("AMBERGRIS_BROWSER_KG_ID", String.valueOf(kgId));
             environment.put("AMBERGRIS_BROWSER_PLATE_ID", String.valueOf(plateId));

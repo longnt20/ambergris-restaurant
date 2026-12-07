@@ -10,8 +10,11 @@ import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 
 public class ReservationForm {
-    @NotNull(message = "Vui lòng chọn khách hàng.")
     private Long customerId;
+    private String customerMode = "EXISTING";
+    private String newCustomerName;
+    private String newCustomerPhone;
+    private String newCustomerEmail;
     @NotNull(message = "Vui lòng chọn giờ đến.")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime arrivalTime;
@@ -26,6 +29,14 @@ public class ReservationForm {
 
     public Long getCustomerId() { return customerId; }
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
+    public String getCustomerMode() { return customerMode; }
+    public void setCustomerMode(String customerMode) { this.customerMode = customerMode; }
+    public String getNewCustomerName() { return newCustomerName; }
+    public void setNewCustomerName(String newCustomerName) { this.newCustomerName = newCustomerName; }
+    public String getNewCustomerPhone() { return newCustomerPhone; }
+    public void setNewCustomerPhone(String newCustomerPhone) { this.newCustomerPhone = newCustomerPhone; }
+    public String getNewCustomerEmail() { return newCustomerEmail; }
+    public void setNewCustomerEmail(String newCustomerEmail) { this.newCustomerEmail = newCustomerEmail; }
     public LocalDateTime getArrivalTime() { return arrivalTime; }
     public void setArrivalTime(LocalDateTime arrivalTime) { this.arrivalTime = arrivalTime; }
     public LocalDateTime getExpectedEndTime() { return expectedEndTime; }

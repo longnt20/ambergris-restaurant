@@ -6,13 +6,14 @@ const base = process.env.AMBERGRIS_BROWSER_BASE;
 const username = process.env.AMBERGRIS_BROWSER_USER;
 const password = process.env.AMBERGRIS_BROWSER_PASSWORD;
 const customer = process.env.AMBERGRIS_BROWSER_CUSTOMER;
+const customerPhone = process.env.AMBERGRIS_BROWSER_CUSTOMER_PHONE;
 const tableId = process.env.AMBERGRIS_BROWSER_TABLE_ID;
 const kgId = process.env.AMBERGRIS_BROWSER_KG_ID;
 const plateId = process.env.AMBERGRIS_BROWSER_PLATE_ID;
 const arrival = process.env.AMBERGRIS_BROWSER_ARRIVAL;
 const end = process.env.AMBERGRIS_BROWSER_END;
 const chromePath = process.env.AMBERGRIS_CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-if ([base, username, password, customer, tableId, kgId, plateId, arrival, end].some(value => !value))
+if ([base, username, password, customer, customerPhone, tableId, kgId, plateId, arrival, end].some(value => !value))
   throw new Error('Browser acceptance environment is incomplete');
 
 const outputDir = path.resolve('target/visual-qa/m12-browser');
@@ -84,13 +85,36 @@ try {
   await evaluate(`(() => { const f=document.querySelector('form[action="/login"]'); f.querySelector('[name="username"]').value=${JSON.stringify(username)}; f.querySelector('[name="password"]').value=${JSON.stringify(password)}; f.requestSubmit(); return true; })()`);
   await until('location.pathname === "/dashboard"');
   await shot('dashboard');
+  await navigate('/reservations');
+  await evaluate('document.querySelector("[data-open-reservation]").click()');
+  await until('document.querySelector("#reservation-create-dialog")?.open');
+  await evaluate('document.querySelector("[data-close-reservation]").click()');
   await navigate('/reservations/new');
+  await until('document.querySelector("#reservation-create-dialog")?.open');
   await shot('reservation-form');
   await shot('reservation-form', 768);
   await shot('reservation-form', 390, 844);
-  if (await evaluate('document.querySelector("main form[method=post]")?.checkValidity()'))
+  if (await evaluate('document.querySelector("#reservation-create-form")?.checkValidity()'))
     throw new Error('An empty reservation form passed client validation');
-  await evaluate(`(() => { const f=document.querySelector('main form[method="post"]');
+  await evaluate(`(() => {
+    document.querySelector('[data-customer-mode="NEW"]').click();
+    if (!document.querySelector('[name="newCustomerName"]').required) throw new Error('New customer tab is inactive');
+    return true;
+  })()`);
+  await shot('reservation-new-customer');
+  await shot('reservation-new-customer', 390, 844);
+  await evaluate(`(() => {
+    document.querySelector('[data-customer-mode="EXISTING"]').click();
+    const search=document.querySelector('[data-customer-search]');
+    search.value=${JSON.stringify('IT M12 ' + username.slice(4))};
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    if (![...document.querySelector('[data-customer-select]').options].some(option => option.value === ${JSON.stringify(customer)}))
+      throw new Error('Customer search did not match the existing customer');
+    search.value=${JSON.stringify(customerPhone)};
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    if (![...document.querySelector('[data-customer-select]').options].some(option => option.value === ${JSON.stringify(customer)}))
+      throw new Error('Customer search did not match the phone number');
+    const f=document.querySelector('#reservation-create-form');
     f.querySelector('[name="customerId"]').value=${JSON.stringify(customer)};
     f.querySelector('[name="arrivalTime"]').value=${JSON.stringify(arrival)};
     f.querySelector('[name="expectedEndTime"]').value=${JSON.stringify(end)};

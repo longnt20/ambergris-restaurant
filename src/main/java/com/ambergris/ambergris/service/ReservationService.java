@@ -3,7 +3,9 @@ package com.ambergris.ambergris.service;
 import com.ambergris.ambergris.exception.ResourceNotFoundException;
 import com.ambergris.ambergris.exception.BusinessConflictException;
 import com.ambergris.ambergris.dto.ReservationForm;
+import com.ambergris.ambergris.dto.CustomerForm;
 import com.ambergris.ambergris.repository.ReservationRepository;
+import jakarta.validation.Validator;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -19,10 +21,17 @@ public class ReservationService {
     public record ReservationPage(List<ReservationRow> rows, int page, int pages, long count) {}
     public static class ReservationConflictException extends BusinessConflictException {
         public ReservationConflictException(String message) { super("reservation.conflict", null, message); }
+        public ReservationConflictException(String field, String message) { super("reservation.conflict", field, message); }
     }
 
     private final ReservationRepository reservations;
-    public ReservationService(ReservationRepository reservations) { this.reservations = reservations; }
+    private final CustomerService customers;
+    private final Validator validator;
+    public ReservationService(ReservationRepository reservations, CustomerService customers, Validator validator) {
+        this.reservations = reservations;
+        this.customers = customers;
+        this.validator = validator;
+    }
 
     public List<Map<String, Object>> customers() { return reservations.customers(); }
     public List<Map<String, Object>> tables() { return reservations.tables(); }
@@ -53,8 +62,9 @@ public class ReservationService {
 
     @Transactional
     public long create(ReservationForm form) {
-        validate(form, null);
-        Long id = reservations.create(form.getCustomerId(), form.getArrivalTime(), form.getExpectedEndTime(),
+        long customerId = resolveCustomer(form);
+        validate(form, null, customerId);
+        Long id = reservations.create(customerId, form.getArrivalTime(), form.getExpectedEndTime(),
                 form.getNumberOfPeople(), form.getNote());
         if (id == null) throw new IllegalStateException("Oracle không trả về mã đặt bàn.");
         for (Long tableId : form.getTableIds().stream().distinct().toList()) reservations.addTable(id, tableId);
@@ -66,7 +76,9 @@ public class ReservationService {
         String status = statusForUpdate(id);
         if (!List.of("PENDING", "CONFIRMED").contains(status))
             throw new ReservationConflictException("Chỉ có thể sửa đặt bàn đang chờ hoặc đã xác nhận.");
-        validate(form, id);
+        if (form.getCustomerId() == null)
+            throw new ReservationConflictException("customerId", "Vui lòng chọn khách hàng.");
+        validate(form, id, form.getCustomerId());
         reservations.update(id, form.getCustomerId(), form.getArrivalTime(), form.getExpectedEndTime(),
                 form.getNumberOfPeople(), form.getNote());
         reservations.removeTables(id);
@@ -87,7 +99,40 @@ public class ReservationService {
         return new ResourceNotFoundException("Không tìm thấy đặt bàn.");
     }
 
-    private void validate(ReservationForm form, Long excludedId) {
+    private long resolveCustomer(ReservationForm form) {
+        if ("EXISTING".equals(form.getCustomerMode())) {
+            if (form.getCustomerId() == null)
+                throw new ReservationConflictException("customerId", "Vui lòng chọn khách hàng.");
+            return form.getCustomerId();
+        }
+        if (!"NEW".equals(form.getCustomerMode()))
+            throw new ReservationConflictException("customerMode", "Vui lòng chọn loại khách hàng hợp lệ.");
+        CustomerForm customer = new CustomerForm();
+        customer.setFullName(form.getNewCustomerName());
+        customer.setPhone(form.getNewCustomerPhone());
+        customer.setEmail(form.getNewCustomerEmail());
+        var violations = validator.validate(customer);
+        if (!violations.isEmpty()) {
+            var violation = violations.iterator().next();
+            String property = violation.getPropertyPath().toString();
+            String field = switch (property) {
+                case "phone" -> "newCustomerPhone";
+                case "email" -> "newCustomerEmail";
+                default -> "newCustomerName";
+            };
+            throw new ReservationConflictException(field, violation.getMessage());
+        }
+        try {
+            return customers.createReturningId(customer);
+        } catch (CustomerService.DuplicateContactException ex) {
+            String field = "phone".equals(ex.field()) ? "newCustomerPhone" : "newCustomerEmail";
+            throw new ReservationConflictException(field, "phone".equals(ex.field())
+                    ? "Số điện thoại đã được sử dụng. Hãy tìm khách cũ theo số này."
+                    : "Email đã được sử dụng. Hãy tìm khách cũ theo email này.");
+        }
+    }
+
+    private void validate(ReservationForm form, Long excludedId, long customerId) {
         if (form.getArrivalTime() == null || form.getExpectedEndTime() == null
                 || !form.getExpectedEndTime().isAfter(form.getArrivalTime()))
             throw new ReservationConflictException("Giờ kết thúc phải sau giờ đến.");
@@ -106,7 +151,7 @@ public class ReservationService {
         int capacity = selected.stream().mapToInt(row -> ((Number) row.get("CAPACITY")).intValue()).sum();
         if (form.getNumberOfPeople() < 1 || capacity < form.getNumberOfPeople())
             throw new ReservationConflictException("Sức chứa các bàn đã chọn không đủ cho số khách.");
-        if (reservations.activeCustomerCount(form.getCustomerId()) != 1)
+        if (reservations.activeCustomerCount(customerId) != 1)
             throw new ReservationConflictException("Khách hàng không còn hoạt động.");
 
         for (Long tableId : form.getTableIds()) {
