@@ -5,12 +5,12 @@
   const form = document.getElementById('reservation-create-form');
   const modeInput = form.elements.namedItem('customerMode');
   const search = dialog.querySelector('[data-customer-search]');
-  const select = dialog.querySelector('[data-customer-select]');
+  const customerId = form.elements.namedItem('customerId');
   const count = dialog.querySelector('[data-customer-count]');
-  const customers = [...select.options].slice(1).map(option => ({
-    value: option.value,
-    label: option.textContent
-  }));
+  const picker = dialog.querySelector('[data-customer-picker]');
+  const results = dialog.querySelector('[data-customer-results]');
+  const selected = dialog.querySelector('[data-customer-selected]');
+  const customers = [...dialog.querySelectorAll('[data-customer-result]')];
   let opener = null;
 
   function normalize(value) {
@@ -19,13 +19,35 @@
   }
 
   function filterCustomers() {
+    count.classList.remove('field-error');
     const query = normalize(search.value);
-    const selected = select.value;
-    const matches = customers.filter(customer => normalize(customer.label).includes(query));
-    select.replaceChildren(new Option('Chọn khách hàng', ''));
-    matches.forEach(customer => select.add(new Option(customer.label, customer.value)));
-    select.value = matches.some(customer => customer.value === selected) ? selected : '';
-    count.textContent = matches.length ? `${matches.length} khách phù hợp` : 'Không tìm thấy khách hàng phù hợp';
+    const matches = query ? customers.filter(customer =>
+      normalize(`${customer.dataset.customerName} ${customer.dataset.customerPhone || ''}`).includes(query)) : [];
+    customers.forEach(customer => {
+      customer.hidden = !matches.slice(0, 8).includes(customer);
+    });
+    results.hidden = matches.length === 0;
+    count.textContent = !query ? 'Nhập tên hoặc số điện thoại để tìm khách hàng.'
+      : matches.length ? `${matches.length} khách phù hợp${matches.length > 8 ? ' · Hiển thị 8 kết quả đầu' : ''}`
+        : 'Không tìm thấy khách hàng phù hợp.';
+  }
+
+  function selectCustomer(customer, focus = true) {
+    customerId.value = customer.dataset.customerId;
+    dialog.querySelector('[data-selected-name]').textContent = customer.dataset.customerName;
+    dialog.querySelector('[data-selected-phone]').textContent =
+      customer.dataset.customerPhone || 'Chưa có số điện thoại';
+    picker.hidden = true;
+    selected.hidden = false;
+    if (focus) dialog.querySelector('[data-change-customer]').focus();
+  }
+
+  function changeCustomer() {
+    customerId.value = '';
+    selected.hidden = true;
+    picker.hidden = false;
+    filterCustomers();
+    search.focus();
   }
 
   function setMode(mode, focus = false) {
@@ -41,7 +63,6 @@
       panel.hidden = !active;
       panel.querySelectorAll('input,select').forEach(input => { input.disabled = !active; });
     });
-    select.required = next === 'EXISTING';
     form.elements.namedItem('newCustomerName').required = next === 'NEW';
     if (focus) (next === 'NEW' ? form.elements.namedItem('newCustomerName') : search).focus();
   }
@@ -51,10 +72,33 @@
     if (!dialog.open) dialog.showModal();
     const invalid = dialog.querySelector('.field-error, .notice-warning');
     if (invalid) invalid.scrollIntoView({ block: 'nearest' });
-    else search.focus();
+    else if (modeInput.value === 'NEW') form.elements.namedItem('newCustomerName').focus();
+    else (selected.hidden ? search : dialog.querySelector('[data-change-customer]')).focus();
   }
 
   search.addEventListener('input', filterCustomers);
+  search.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' && !results.hidden) {
+      event.preventDefault();
+      results.querySelector('[data-customer-result]:not([hidden])')?.focus();
+    }
+    if (event.key === 'Escape' && !results.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      results.hidden = true;
+    }
+  });
+  customers.forEach(customer => customer.addEventListener('click', () => selectCustomer(customer)));
+  dialog.querySelector('[data-change-customer]').addEventListener('click', changeCustomer);
+  form.addEventListener('submit', event => {
+    if (modeInput.value !== 'EXISTING' || customerId.value) return;
+    event.preventDefault();
+    count.textContent = 'Vui lòng tìm và chọn một khách hàng.';
+    count.classList.add('field-error');
+    picker.hidden = false;
+    selected.hidden = true;
+    search.focus();
+  }, { capture: true });
   dialog.querySelectorAll('[data-customer-mode]').forEach(tab => {
     tab.addEventListener('click', () => setMode(tab.dataset.customerMode, true));
     tab.addEventListener('keydown', event => {
@@ -73,6 +117,8 @@
   dialog.addEventListener('close', () => opener?.focus());
 
   filterCustomers();
+  const initiallySelected = customers.find(customer => customer.dataset.customerId === customerId.value);
+  if (initiallySelected) selectCustomer(initiallySelected, false);
   setMode(modeInput.value);
   if (dialog.dataset.openOnLoad === 'true') openDialog();
 })();

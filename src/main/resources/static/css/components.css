@@ -24,7 +24,25 @@
 .reservation-customer-tabs button{flex:1;min-height:39px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
 .reservation-customer-tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 5px #1c242b1c}
 .reservation-customer-tabs button:focus-visible,.reservation-modal-close:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.reservation-customer-choice{margin-top:12px}.reservation-customer-choice small:last-child{color:var(--muted)}
-.reservation-customer-contact{margin-top:15px}.reservation-people{max-width:180px}.reservation-note{padding-top:20px;border-top:1px solid var(--line)}
+.reservation-customer-hint{margin:9px 0 0;color:var(--muted);font-size:12px}
+.reservation-customer-hint.field-error{color:var(--error)}
+.reservation-customer-results{display:grid;gap:4px;max-height:250px;overflow:auto;margin-top:10px;padding:5px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.reservation-customer-results[hidden],.reservation-customer-result[hidden],.reservation-selected-customer[hidden]{display:none}
+.reservation-customer-result{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px;border:0;border-radius:7px;background:#fff;text-align:left;color:var(--ink);cursor:pointer}
+.reservation-customer-result:hover,.reservation-customer-result:focus-visible{background:var(--surface-subtle);outline:0}
+.reservation-customer-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:var(--surface-subtle);color:var(--teal);font-size:18px}
+.reservation-customer-result-text,.reservation-selected-customer-text{display:grid;gap:2px;min-width:0;flex:1}
+.reservation-customer-result-text strong,.reservation-selected-customer-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.reservation-customer-result-text small,.reservation-selected-customer-text span{color:var(--muted);font-size:12px}
+.reservation-customer-result>.bi{color:var(--muted);font-size:14px}
+.reservation-selected-customer{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid #a7c6b9;border-radius:10px;background:#f2faf5}
+.reservation-selected-customer .reservation-customer-avatar{background:#dcefe4;color:#21724e}
+.reservation-selected-customer-text small{color:#21724e;font-size:10px;font-weight:700;letter-spacing:.08em}
+.reservation-customer-change{flex:none;border:0;background:transparent;color:var(--teal);font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.reservation-customer-change:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.reservation-time-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(130px,.55fr);gap:16px}
+.reservation-time-grid .field{min-width:0}.reservation-time-grid input{width:100%;min-width:0}
+.reservation-customer-contact{margin-top:15px}.reservation-note{padding-top:20px;border-top:1px solid var(--line)}
 .reservation-modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 30px;border-top:1px solid var(--line);background:#fff}
+@media(max-width:700px){.reservation-time-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.reservation-modal{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}.reservation-modal-heading{padding:18px 18px 14px}.reservation-modal-heading h2{font-size:22px}.reservation-modal-content{padding:18px}.reservation-modal-footer{padding:12px 18px}.reservation-modal-footer .btn{flex:1}}

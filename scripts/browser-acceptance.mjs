@@ -92,6 +92,13 @@ try {
   await navigate('/reservations/new');
   await until('document.querySelector("#reservation-create-dialog")?.open');
   await shot('reservation-form');
+  await evaluate(`(() => {
+    if (document.querySelector('#existing-customer-panel select')) throw new Error('Old customer select is still rendered');
+    const tops=['arrivalTime','expectedEndTime','numberOfPeople'].map(name =>
+      Math.round(document.querySelector('[name="' + name + '"]').getBoundingClientRect().top));
+    if (new Set(tops).size !== 1) throw new Error('Reservation time fields are not on one row');
+    return true;
+  })()`);
   await shot('reservation-form', 768);
   await shot('reservation-form', 390, 844);
   if (await evaluate('document.querySelector("#reservation-create-form")?.checkValidity()'))
@@ -108,14 +115,29 @@ try {
     const search=document.querySelector('[data-customer-search]');
     search.value=${JSON.stringify('IT M12 ' + username.slice(4))};
     search.dispatchEvent(new Event('input', { bubbles: true }));
-    if (![...document.querySelector('[data-customer-select]').options].some(option => option.value === ${JSON.stringify(customer)}))
+    const result=document.querySelector('[data-customer-result][data-customer-id="${customer}"]');
+    if (!result || result.hidden)
       throw new Error('Customer search did not match the existing customer');
     search.value=${JSON.stringify(customerPhone)};
     search.dispatchEvent(new Event('input', { bubbles: true }));
-    if (![...document.querySelector('[data-customer-select]').options].some(option => option.value === ${JSON.stringify(customer)}))
+    if (result.hidden)
       throw new Error('Customer search did not match the phone number');
+    return true;
+  })()`);
+  await shot('reservation-search-results');
+  await shot('reservation-search-results', 390, 844);
+  await evaluate(`(() => {
+    const result=document.querySelector('[data-customer-result][data-customer-id="${customer}"]');
+    result.click();
+    if (document.querySelector('[name="customerId"]').value !== ${JSON.stringify(customer)}
+        || document.querySelector('[data-customer-selected]').hidden)
+      throw new Error('Selected customer card did not update');
+    return true;
+  })()`);
+  await shot('reservation-selected-customer');
+  await shot('reservation-selected-customer', 390, 844);
+  await evaluate(`(() => {
     const f=document.querySelector('#reservation-create-form');
-    f.querySelector('[name="customerId"]').value=${JSON.stringify(customer)};
     f.querySelector('[name="arrivalTime"]').value=${JSON.stringify(arrival)};
     f.querySelector('[name="expectedEndTime"]').value=${JSON.stringify(end)};
     f.querySelector('[name="numberOfPeople"]').value='2';
@@ -125,7 +147,9 @@ try {
   await until('location.pathname === "/reservations"');
   const reservationId = await until(`(() => { const row=[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes(${JSON.stringify('IT M12 ' + username.slice(4))})); return row?.querySelector('form[action$="/confirm"]')?.action.match(/\\/reservations\\/(\\d+)\\/confirm$/)?.[1]; })()`);
   await evaluate(`(() => { const f=document.querySelector('form[action="/reservations/${reservationId}/confirm"]'); f.requestSubmit(); return true; })()`);
-  await until('location.pathname === "/reservations"');
+  await until(`(() => { const row=[...document.querySelectorAll('tbody tr')].find(row =>
+    row.textContent.includes(${JSON.stringify('IT M12 ' + username.slice(4))}));
+    return row?.querySelector('.badge')?.textContent.includes('Đã xác nhận'); })()`);
   await navigate(`/sessions/new?reservationId=${reservationId}`);
   await shot('session-form');
   await shot('session-form', 768);

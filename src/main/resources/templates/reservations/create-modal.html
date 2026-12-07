@@ -21,18 +21,31 @@
                   aria-selected="false" data-customer-mode="NEW">Khách hàng mới</button>
         </div>
         <div id="existing-customer-panel" role="tabpanel" aria-labelledby="existing-customer-tab" data-customer-panel="EXISTING">
-          <div class="field"><label for="customer-search">Tìm khách hàng</label>
-            <input id="customer-search" type="search" placeholder="Nhập tên hoặc số điện thoại" autocomplete="off" data-customer-search>
+          <input type="hidden" th:field="*{customerId}" data-customer-id>
+          <div data-customer-picker>
+            <div class="field"><label for="customer-search">Tìm và chọn khách hàng *</label>
+              <input id="customer-search" type="search" placeholder="Nhập tên hoặc số điện thoại"
+                     autocomplete="off" aria-controls="customer-results" data-customer-search>
+            </div>
+            <p class="reservation-customer-hint" data-customer-count aria-live="polite">Nhập tên hoặc số điện thoại để tìm khách hàng.</p>
+            <div id="customer-results" class="reservation-customer-results" data-customer-results hidden>
+              <button type="button" class="reservation-customer-result" th:each="customer : ${customerOptions}"
+                      th:attr="data-customer-id=${customer.get('CUSTOMER_ID')},data-customer-name=${customer.get('FULL_NAME')},data-customer-phone=${customer.get('PHONE')}"
+                      data-customer-result hidden>
+                <span class="reservation-customer-avatar" aria-hidden="true"><i class="bi bi-person"></i></span>
+                <span class="reservation-customer-result-text"><strong th:text="${customer.get('FULL_NAME')}">Tên khách</strong>
+                  <small th:text="${customer.get('PHONE') ?: 'Chưa có số điện thoại'}">Số điện thoại</small></span>
+                <i class="bi bi-arrow-up-left" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
-          <div class="field reservation-customer-choice"><label for="customer">Chọn khách hàng *</label>
-            <select id="customer" th:field="*{customerId}" data-customer-select>
-              <option value="">Chọn khách hàng</option>
-              <option th:each="customer : ${customerOptions}" th:value="${customer.get('CUSTOMER_ID')}"
-                      th:text="${customer.get('FULL_NAME') + (customer.get('PHONE') == null ? '' : ' · ' + customer.get('PHONE'))}">Khách hàng</option>
-            </select>
-            <small class="field-error" th:if="${#fields.hasErrors('customerId')}" th:errors="*{customerId}">Lỗi</small>
-            <small data-customer-count aria-live="polite"></small>
+          <div class="reservation-selected-customer" data-customer-selected hidden>
+            <span class="reservation-customer-avatar" aria-hidden="true"><i class="bi bi-person-check"></i></span>
+            <span class="reservation-selected-customer-text"><small>KHÁCH ĐÃ CHỌN</small>
+              <strong data-selected-name></strong><span data-selected-phone></span></span>
+            <button type="button" class="reservation-customer-change" data-change-customer>Đổi khách</button>
           </div>
+          <small class="field-error" th:if="${#fields.hasErrors('customerId')}" th:errors="*{customerId}">Lỗi</small>
         </div>
         <div id="new-customer-panel" role="tabpanel" aria-labelledby="new-customer-tab" data-customer-panel="NEW" hidden>
           <div class="field"><label for="new-customer-name">Họ và tên *</label>
@@ -54,14 +67,14 @@
       </section>
       <section class="reservation-section" aria-labelledby="reservation-time-title">
         <div class="reservation-section-heading"><span class="reservation-step">02</span><h3 id="reservation-time-title">Thời gian và số khách</h3></div>
-        <div class="form-two">
+        <div class="reservation-time-grid">
           <div class="field"><label for="arrival">Giờ đến *</label><input id="arrival" type="datetime-local" th:field="*{arrivalTime}" required>
             <small class="field-error" th:if="${#fields.hasErrors('arrivalTime')}" th:errors="*{arrivalTime}">Lỗi</small></div>
           <div class="field"><label for="end">Kết thúc dự kiến *</label><input id="end" type="datetime-local" th:field="*{expectedEndTime}" required>
             <small class="field-error" th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}">Lỗi</small></div>
+          <div class="field"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required>
+            <small class="field-error" th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}">Lỗi</small></div>
         </div>
-        <div class="field reservation-people"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required>
-          <small class="field-error" th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}">Lỗi</small></div>
       </section>
       <section class="reservation-section" aria-labelledby="reservation-table-title">
         <div class="reservation-section-heading"><span class="reservation-step">03</span><h3 id="reservation-table-title">Chọn bàn</h3></div>

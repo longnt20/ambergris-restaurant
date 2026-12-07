@@ -254,6 +254,8 @@ class AdminPagesTests {
                 .andExpect(content().string(containsString("Khách hàng mới")))
                 .andExpect(content().string(containsString("Nhập tên hoặc số điện thoại")))
                 .andExpect(content().string(containsString("Nguyễn An")))
+                .andExpect(content().string(containsString("data-customer-result")))
+                .andExpect(content().string(not(containsString("<select id=\"customer\""))))
                 .andExpect(content().string(containsString("Bàn 02")))
                 .andExpect(content().string(containsString("checked=\"checked\"")));
     }
