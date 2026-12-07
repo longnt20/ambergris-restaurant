@@ -11,7 +11,42 @@
   const results = dialog.querySelector('[data-customer-results]');
   const selected = dialog.querySelector('[data-customer-selected]');
   const customers = [...dialog.querySelectorAll('[data-customer-result]')];
+  const arrivalInput = form.elements.namedItem('arrivalTime');
+  const endInput = form.elements.namedItem('expectedEndTime');
   let opener = null;
+
+  function localDateTime(date) {
+    const pad = value => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function setDate(input, value) {
+    if (input._flatpickr) input._flatpickr.setDate(value, false, 'Y-m-d\\TH:i');
+    else input.value = value;
+  }
+
+  function setMinimum(input, date) {
+    input.min = localDateTime(date);
+    input._flatpickr?.set('minDate', date);
+  }
+
+  function updateTimes() {
+    const earliest = new Date(Date.now() + 60_000);
+    setMinimum(arrivalInput, earliest);
+    if (!arrivalInput.value) setDate(arrivalInput, localDateTime(new Date(Date.now() + 30 * 60_000)));
+    const endMinimum = new Date(arrivalInput.value);
+    if (!Number.isNaN(endMinimum.getTime())) {
+      endMinimum.setMinutes(endMinimum.getMinutes() + 1);
+      setMinimum(endInput, endMinimum);
+    }
+    if (!endInput.value || endInput.value <= arrivalInput.value) {
+      const expected = new Date(arrivalInput.value);
+      if (!Number.isNaN(expected.getTime())) {
+        expected.setHours(expected.getHours() + 2);
+        setDate(endInput, localDateTime(expected));
+      }
+    }
+  }
 
   function normalize(value) {
     return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -69,6 +104,7 @@
 
   function openDialog(button = null) {
     opener = button;
+    updateTimes();
     if (!dialog.open) dialog.showModal();
     const invalid = dialog.querySelector('.field-error, .notice-warning');
     if (invalid) invalid.scrollIntoView({ block: 'nearest' });
@@ -77,6 +113,7 @@
   }
 
   search.addEventListener('input', filterCustomers);
+  arrivalInput.addEventListener('change', updateTimes);
   search.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown' && !results.hidden) {
       event.preventDefault();

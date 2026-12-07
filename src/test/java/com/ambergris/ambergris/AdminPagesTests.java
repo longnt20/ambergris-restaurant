@@ -242,6 +242,16 @@ class AdminPagesTests {
     }
 
     @Test
+    void waiterCanConfirmCleanTableOnlyWithCsrf() throws Exception {
+        mvc.perform(post("/tables/7/ready").with(user("waiter").roles("WAITER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/tables/7/ready").with(user("cashier").roles("CASHIER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/tables/7/ready").with(user("waiter").roles("WAITER")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     void waiterCanOpenReservationForm() throws Exception {
         when(reservations.list(eq(null), eq(""), eq(1)))
                 .thenReturn(new ReservationService.ReservationPage(List.of(), 1, 1, 0));
@@ -361,7 +371,7 @@ class AdminPagesTests {
                 Map.of("SESSION_ID", 7L, "NUMBER_OF_PEOPLE", 2, "STATUS", "ACTIVE", "EMPLOYEE_NAME", "Lan"),
                 List.of(Map.of("TABLE_NUMBER", "02", "AREA", "Sảnh", "CAPACITY", 4)), List.of(), List.of()));
         mvc.perform(get("/sessions/7").with(user("waiter").roles("WAITER")))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Chỉ đóng phiên sau khi hóa đơn")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Chỉ xác nhận khách rời bàn sau khi hóa đơn")))
                 .andExpect(content().string(not(containsString("action=\"/sessions/7/close\""))));
     }
 

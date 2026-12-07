@@ -27,14 +27,18 @@ public class ReservationService {
     private final ReservationRepository reservations;
     private final CustomerService customers;
     private final Validator validator;
-    public ReservationService(ReservationRepository reservations, CustomerService customers, Validator validator) {
+    private final ReservationTimingPolicy timing;
+    public ReservationService(ReservationRepository reservations, CustomerService customers, Validator validator,
+                              ReservationTimingPolicy timing) {
         this.reservations = reservations;
         this.customers = customers;
         this.validator = validator;
+        this.timing = timing;
     }
 
     public List<Map<String, Object>> customers() { return reservations.customers(); }
     public List<Map<String, Object>> tables() { return reservations.tables(); }
+    public int turnoverMinutes() { return timing.turnoverMinutes(); }
 
     public ReservationPage list(LocalDate date, String status, int requestedPage) {
         String state = status == null ? "" : status.trim().toUpperCase(java.util.Locale.ROOT);
@@ -155,12 +159,20 @@ public class ReservationService {
             throw new ReservationConflictException("Khách hàng không còn hoạt động.");
 
         for (Long tableId : form.getTableIds()) {
-            if (reservations.collisionCount(tableId, form.getArrivalTime(), form.getExpectedEndTime(), excludedId) > 0)
+            if (reservations.collisionCount(tableId, timing.protectedStart(form.getArrivalTime()),
+                    timing.protectedEnd(form.getExpectedEndTime()), excludedId) > 0)
                 throw new ReservationConflictException("Bàn " + tableNumber(selected, tableId)
-                        + " đã có đặt chỗ trong khoảng thời gian này. Vui lòng chọn bàn hoặc giờ khác.");
-            if (reservations.activeSessionCount(tableId) > 0)
+                        + " đã có đặt chỗ trong khoảng thời gian này (bao gồm " + timing.turnoverMinutes()
+                        + " phút dọn bàn). Vui lòng chọn bàn hoặc giờ khác.");
+            if (reservations.activeSessionOverlapCount(tableId, timing.protectedStart(form.getArrivalTime())) > 0)
                 throw new ReservationConflictException("Bàn " + tableNumber(selected, tableId)
-                        + " đang phục vụ. Vui lòng chọn bàn khác.");
+                        + " có phiên phục vụ dự kiến trùng lịch. Vui lòng chọn bàn hoặc giờ khác.");
+            if (form.getArrivalTime().isBefore(LocalDateTime.now().plusMinutes(timing.turnoverMinutes()))
+                    && (reservations.activeSessionCount(tableId) > 0
+                    || "CLEANING".equals(selected.stream().filter(row -> ((Number) row.get("TABLE_ID")).longValue() == tableId)
+                            .findFirst().orElseThrow().get("TURNOVER_STATUS"))))
+                throw new ReservationConflictException("Bàn " + tableNumber(selected, tableId)
+                        + " chưa sẵn sàng đón khách vào giờ đã chọn.");
         }
     }
 

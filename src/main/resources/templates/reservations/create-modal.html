@@ -68,13 +68,14 @@
       <section class="reservation-section" aria-labelledby="reservation-time-title">
         <div class="reservation-section-heading"><span class="reservation-step">02</span><h3 id="reservation-time-title">Thời gian và số khách</h3></div>
         <div class="reservation-time-grid">
-          <div class="field"><label for="arrival">Giờ đến *</label><input id="arrival" type="datetime-local" th:field="*{arrivalTime}" required>
+          <div class="field"><label for="arrival">Giờ đến *</label><div class="date-picker-control"><input id="arrival" type="datetime-local" th:field="*{arrivalTime}" data-date-picker="datetime" required><button class="date-picker-trigger" type="button" data-date-picker-trigger aria-label="Chọn ngày giờ đến"><i class="bi bi-calendar3" aria-hidden="true"></i></button></div>
             <small class="field-error" th:if="${#fields.hasErrors('arrivalTime')}" th:errors="*{arrivalTime}">Lỗi</small></div>
-          <div class="field"><label for="end">Kết thúc dự kiến *</label><input id="end" type="datetime-local" th:field="*{expectedEndTime}" required>
+          <div class="field"><label for="end">Kết thúc dự kiến *</label><div class="date-picker-control"><input id="end" type="datetime-local" th:field="*{expectedEndTime}" data-date-picker="datetime" required><button class="date-picker-trigger" type="button" data-date-picker-trigger aria-label="Chọn ngày giờ kết thúc dự kiến"><i class="bi bi-calendar3" aria-hidden="true"></i></button></div>
             <small class="field-error" th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}">Lỗi</small></div>
           <div class="field"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required>
             <small class="field-error" th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}">Lỗi</small></div>
         </div>
+        <p class="reservation-help" th:text="|Hệ thống chừa ${turnoverMinutes} phút dọn bàn giữa hai lượt đặt. Giờ kết thúc là dự kiến; nếu khách ở lâu hơn, nhân viên cần sắp xếp bàn khác cho lượt kế tiếp.|">Hệ thống chừa thời gian dọn bàn giữa hai lượt đặt.</p>
       </section>
       <section class="reservation-section" aria-labelledby="reservation-table-title">
         <div class="reservation-section-heading"><span class="reservation-step">03</span><h3 id="reservation-table-title">Chọn bàn</h3></div>

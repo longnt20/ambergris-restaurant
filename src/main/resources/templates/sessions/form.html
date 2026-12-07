@@ -14,7 +14,7 @@
           <p class="notice" th:if="*{reservationId != null}" th:text="'Tiếp nhận đặt bàn #' + *{reservationId} + '. Trạng thái sẽ chuyển sang đã nhận khách khi mở phiên.'"></p>
           <div class="form-two">
             <div class="field"><label for="guests">Số khách *</label><input id="guests" type="number" min="1" th:field="*{numberOfPeople}" required><small th:if="${#fields.hasErrors('numberOfPeople')}" th:errors="*{numberOfPeople}"></small></div>
-            <div class="field"><label for="end">Kết thúc dự kiến *</label><input id="end" type="datetime-local" th:field="*{expectedEndTime}" required><small th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}"></small></div>
+            <div class="field"><label for="end">Kết thúc dự kiến *</label><div class="date-picker-control"><input id="end" type="datetime-local" th:field="*{expectedEndTime}" data-date-picker="datetime" data-min-now required><button class="date-picker-trigger" type="button" data-date-picker-trigger aria-label="Chọn ngày giờ kết thúc dự kiến"><i class="bi bi-calendar3" aria-hidden="true"></i></button></div><small th:if="${#fields.hasErrors('expectedEndTime')}" th:errors="*{expectedEndTime}"></small></div>
           </div>
           <div class="field" style="margin-top:18px"><label for="employee">Nhân viên phụ trách *</label><select id="employee" th:field="*{employeeId}" required><option value="">Chọn nhân viên</option><option th:each="employee : ${employeeOptions}" th:value="${employee.get('EMPLOYEE_ID')}" th:text="${employee.get('FULL_NAME') + ' · ' + employee.get('POSITION')}"></option></select><small th:if="${#fields.hasErrors('employeeId')}" th:errors="*{employeeId}"></small></div>
           <fieldset class="session-table-fieldset"><legend>Chọn bàn *</legend><p>Chọn một hoặc nhiều bàn đủ sức chứa. Bàn bận hoặc trùng lịch sẽ được báo khi lưu.</p><div class="reservation-table-options"><label class="reservation-table-option" th:each="table : ${tableOptions}"><input type="checkbox" th:field="*{tableIds}" th:value="${table.get('TABLE_ID')}"><span><strong th:text="'Bàn ' + ${table.get('TABLE_NUMBER')}">Bàn</strong><small th:text="${table.get('AREA') + ' · ' + table.get('CAPACITY') + ' chỗ'}">Khu vực</small></span></label></div></fieldset>
@@ -23,5 +23,5 @@
         <a class="btn btn-outline" th:if="${formError}" th:href="@{/reservations}">Trở lại đặt bàn</a>
       </div>
     </main><footer th:replace="~{fragments/footer :: footer}"></footer>
-  </div></div><script th:src="@{/js/app.js}"></script>
+  </div></div><script th:src="@{/js/app.js}"></script><script th:src="@{/vendor/flatpickr/flatpickr.min.js}"></script><script th:src="@{/vendor/flatpickr/vn.js}"></script><script th:src="@{/js/date-picker.js}"></script>
 </body></html>

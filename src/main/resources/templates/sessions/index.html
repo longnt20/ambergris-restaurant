@@ -23,6 +23,8 @@
         <article class="card card-body session-card" th:each="item : ${sessions}">
           <div class="session-card-top"><span th:text="'#SS-' + ${item.get('SESSION_ID')}">#SS</span><span class="badge" th:attr="data-tone=${item.get('STATUS') == 'ACTIVE' ? 'warning' : 'success'}" th:text="${#messages.msgOrNull('value.' + item.get('STATUS')) ?: item.get('STATUS')}">Trạng thái</span></div>
           <h2 th:text="${item.get('TABLE_NAMES') == null ? 'Chưa gán bàn' : 'Bàn ' + item.get('TABLE_NAMES')}">Bàn</h2>
+          <p th:if="${item.get('EXPECTED_END_TEXT') != null and item.get('STATUS') == 'ACTIVE'}"
+             th:text="|Dự kiến rời bàn: ${item.get('EXPECTED_END_TEXT')}|">Dự kiến rời bàn</p>
           <div class="session-card-facts">
             <div><span>Số khách</span><strong th:text="${item.get('NUMBER_OF_PEOPLE')} + ' khách'">Khách</strong></div>
             <div><span>Phụ trách</span><strong th:text="${item.get('EMPLOYEE_NAME')}">Nhân viên</strong></div>

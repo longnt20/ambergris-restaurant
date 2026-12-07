@@ -18,8 +18,8 @@ Thời lượng dự kiến: 8–10 phút. Chạy trên Oracle `FREEPDB1` và �
 | 2:00–3:00 | WAITER hoặc ADMIN | Nhận khách từ đặt bàn, mở phiên phục vụ | Đặt bàn `CHECKED_IN`, phiên `ACTIVE`, bàn chuyển sang đang phục vụ. |
 | 3:00–4:30 | WAITER hoặc ADMIN | POS: thêm một món theo kg, một món theo suất; nhập số lượng và gửi bếp | Giá từ Oracle, một lượt gọi món với hai dòng và tổng tạm tính. |
 | 4:30–5:30 | Vai trò được phép | Chuyển món qua chế biến → sẵn sàng → đã phục vụ | Trạng thái từng món cập nhật; không lập hóa đơn khi món chưa phục vụ. |
-| 5:30–7:00 | CASHIER hoặc ADMIN | Lập hóa đơn, kiểm tra tổng, thu tiền mặt/chuyển khoản, mở view in | Hóa đơn `PAID`, ghi nhận giao dịch `SUCCESS`, phiên `CLOSED`. |
-| 7:00–8:00 | ADMIN/MANAGER | Mở sơ đồ bàn, Dashboard và Báo cáo | Bàn trống lại; doanh thu tăng đúng số tiền đã thu, không cộng trùng theo số dòng món. |
+| 5:30–7:00 | CASHIER hoặc ADMIN | Lập hóa đơn, kiểm tra tổng, thu tiền mặt/chuyển khoản, mở view in | Hóa đơn `PAID`, ghi nhận giao dịch `SUCCESS`; phiên vẫn `ACTIVE` đến khi khách rời. |
+| 7:00–8:00 | WAITER hoặc ADMIN | Xác nhận khách rời tại phiên, dọn bàn, chọn “Bàn sẵn sàng” trên sơ đồ | Bàn chuyển `CLEANING` rồi `READY`; Dashboard/Báo cáo ghi nhận đúng doanh thu đã thu. |
 | 8:00–9:00 | ADMIN | Chuyển viewport 768/390 px; mở bảng, POS, hóa đơn | Nội dung dùng được, điều hướng và nút thao tác vẫn hiển thị. |
 
 ## Khi trình diễn lỗi và bảo mật

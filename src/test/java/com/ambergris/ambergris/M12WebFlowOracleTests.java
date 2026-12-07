@@ -131,6 +131,13 @@ class M12WebFlowOracleTests {
                         .param("requestKey", UUID.randomUUID().toString()))
                 .andExpect(status().is3xxRedirection());
         assertEquals("PAID", jdbc.queryForObject("SELECT PAYMENT_STATUS FROM BILLS WHERE BILL_ID=?", String.class, billId));
+        assertEquals("ACTIVE", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+        mvc.perform(post("/sessions/{id}/close", sessionId).with(user(admin)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("CLEANING", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
+        mvc.perform(post("/tables/{id}/ready", tableId).with(user(admin)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertEquals("READY", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
         assertEquals("CLOSED", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
         assertEquals("COMPLETED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st JOIN SERVICE_SESSIONS s ON s.SESSION_ID=st.SESSION_ID WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE'", Integer.class, tableId));
@@ -157,7 +164,7 @@ class M12WebFlowOracleTests {
                 | Revenue delta in ReportService | %s |
                 | Today revenue, direct SQL | %s |
                 | Today revenue, DashboardService | %s |
-                | Active allocations for the table after payment | 0 |
+                | Active allocations after departure and cleaning | 0 |
 
                 Direct SQL: `SELECT NVL(SUM(AMOUNT),0) FROM PAYMENTS WHERE PAYMENT_STATUS='SUCCESS' AND PAID_AT>=? AND PAID_AT<?`.
                 """.formatted(revenueAfter.subtract(revenueBefore), directSql, dashboards.load(day).todayRevenue()));

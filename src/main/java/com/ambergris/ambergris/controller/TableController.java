@@ -54,4 +54,15 @@ public class TableController {
     public String activate(@PathVariable long id, RedirectAttributes redirect) {
         tables.setStatus(id, "ACTIVE"); redirect.addFlashAttribute("successMessage", "Đã kích hoạt bàn."); return "redirect:/tables";
     }
+
+    @PostMapping("/tables/{id}/ready")
+    public String ready(@PathVariable long id, RedirectAttributes redirect) {
+        try {
+            tables.markReady(id);
+            redirect.addFlashAttribute("successMessage", "Bàn đã được dọn và sẵn sàng đón khách.");
+        } catch (TableService.TableConflictException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/tables";
+    }
 }

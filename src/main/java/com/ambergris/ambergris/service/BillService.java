@@ -117,7 +117,6 @@ public class BillService {
             throw ex;
         }
         if (id == null) throw new IllegalStateException("Oracle không trả về mã hóa đơn.");
-        if (total.signum() == 0) sessions.close(sessionId);
         return id;
     }
 
@@ -162,7 +161,6 @@ public class BillService {
         }
         boolean complete = amount.compareTo(remaining) == 0;
         bills.setPaymentStatus(billId, complete ? "PAID" : "PARTIALLY_PAID");
-        if (complete) sessions.close(sessionId);
     }
 
     private Map<String, Object> session(long id, boolean lock) {

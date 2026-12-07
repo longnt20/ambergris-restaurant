@@ -1,0 +1,25 @@
+.date-picker-control{position:relative;min-width:0}
+.date-picker-control input{width:100%;min-width:0;padding-right:46px;cursor:pointer}
+.date-picker-control input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.date-picker-trigger{display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--teal);cursor:pointer}
+.date-picker-enabled .date-picker-trigger{display:grid}
+.date-picker-trigger:hover,.date-picker-trigger:focus-visible{background:#eaf2f2}
+.date-picker-trigger .bi{font-size:18px}
+.flatpickr-calendar{font-family:'Be Vietnam Pro',Arial,sans-serif;border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 52px #102f3b2b;overflow:hidden}
+.flatpickr-calendar:before,.flatpickr-calendar:after{display:none}
+.flatpickr-months{padding:6px 5px;background:#f5f8f8}
+.flatpickr-months .flatpickr-month{color:var(--ink);fill:var(--ink)}
+.flatpickr-current-month{font-size:15px;font-weight:600}
+.flatpickr-current-month .flatpickr-monthDropdown-months,.flatpickr-current-month input.cur-year{font-weight:600}
+.flatpickr-months .flatpickr-prev-month,.flatpickr-months .flatpickr-next-month{padding:12px;color:var(--teal);fill:var(--teal)}
+.flatpickr-weekday{color:var(--muted);font-weight:600}
+.flatpickr-day{border-radius:9px;color:var(--ink)}
+.flatpickr-day:hover,.flatpickr-day:focus{background:#eaf2f2;border-color:#eaf2f2;color:var(--ink)}
+.flatpickr-day.today{border-color:var(--gold)}
+.flatpickr-day.today:hover{background:#f7ecdb;border-color:var(--gold);color:var(--ink)}
+.flatpickr-day.selected,.flatpickr-day.selected:hover,.flatpickr-day.selected:focus{background:var(--teal);border-color:var(--teal);color:#fff}
+.flatpickr-time{border-top:1px solid var(--line);height:48px;max-height:48px}
+.flatpickr-time input,.flatpickr-time .flatpickr-am-pm{font-family:inherit;font-weight:600;color:var(--ink)}
+.flatpickr-time input:hover,.flatpickr-time input:focus{background:#eaf2f2}
+.reservation-modal .flatpickr-calendar{position:fixed!important;left:var(--calendar-left,10px)!important;top:var(--calendar-top,10px)!important;right:auto!important;bottom:auto!important;z-index:1000}
+@media(max-width:380px){.flatpickr-calendar{transform:scale(.92);transform-origin:top left}}

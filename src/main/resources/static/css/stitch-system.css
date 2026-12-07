@@ -96,7 +96,7 @@ html{color-scheme:light}body{background:var(--stitch-canvas);color:var(--ink);fo
 .table-map-capacity{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;color:var(--muted);font-size:13px;font-weight:600}
 .table-map-capacity .bi{color:var(--teal);font-size:17px}
 .table-map-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto}
-.table-map-actions>a.btn-primary{grid-column:1/-1}
+.table-map-actions>.table-map-reserve,.table-map-actions>.table-map-ready{grid-column:1/-1}
 .table-map-actions .btn,.table-map-actions form,.table-map-actions form .btn{width:100%;min-width:0}
 .table-map-pager{justify-content:space-between;margin-top:20px}
 @media(max-width:700px){

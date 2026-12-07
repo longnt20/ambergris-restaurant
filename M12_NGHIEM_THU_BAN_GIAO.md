@@ -2,6 +2,8 @@
 
 Ngày kiểm tra: 06/12/2026. Phạm vi: các màn hình quản trị hiện có, luồng M07–M11, Spring Security và Oracle `NHHS_USER` trên `FREEPDB1`.
 
+Cập nhật 07/12/2026: quy trình trả bàn đã đổi thành thanh toán đủ → nhân viên xác nhận khách rời → bàn `CLEANING` → xác nhận dọn xong → bàn `READY`. Các kết quả bên dưới ghi nhận luồng cũ tại ngày kiểm tra; xem README và kịch bản demo mới để vận hành theo luồng hiện tại.
+
 ## Kết quả có thể tái lập
 
 | Nội dung | Kết quả | Bằng chứng / cách chạy |

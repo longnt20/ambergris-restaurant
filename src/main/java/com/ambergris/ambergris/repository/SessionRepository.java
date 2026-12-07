@@ -55,7 +55,7 @@ public class SessionRepository {
 
     public List<Map<String, Object>> lockTables(List<Long> orderedIds) {
         String placeholders = orderedIds.stream().map(id -> "?").collect(Collectors.joining(","));
-        return jdbc.queryForList("SELECT TABLE_ID, CAPACITY, OPERATIONAL_STATUS "
+        return jdbc.queryForList("SELECT TABLE_ID, CAPACITY, OPERATIONAL_STATUS, TURNOVER_STATUS "
                 + "FROM RESTAURANT_TABLES WHERE TABLE_ID IN (" + placeholders + ") ORDER BY TABLE_ID FOR UPDATE",
                 orderedIds.toArray());
     }
@@ -79,16 +79,17 @@ public class SessionRepository {
         return result == null ? 0 : result;
     }
 
-    public Long create(Long reservationId, long employeeId, int people) {
+    public Long create(Long reservationId, long employeeId, int people, java.time.LocalDateTime expectedEnd) {
         GeneratedKeyHolder key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("INSERT INTO SERVICE_SESSIONS "
-                    + "(RESERVATION_ID, EMPLOYEE_ID, NUMBER_OF_PEOPLE, STATUS) VALUES (?, ?, ?, 'ACTIVE')",
+                    + "(RESERVATION_ID, EMPLOYEE_ID, NUMBER_OF_PEOPLE, EXPECTED_END_TIME, STATUS) VALUES (?, ?, ?, ?, 'ACTIVE')",
                     new String[] {"SESSION_ID"});
             if (reservationId == null) statement.setNull(1, java.sql.Types.NUMERIC);
             else statement.setLong(1, reservationId);
             statement.setLong(2, employeeId);
             statement.setInt(3, people);
+            statement.setTimestamp(4, Timestamp.valueOf(expectedEnd));
             return statement;
         }, key);
         Number id = key.getKey();
@@ -106,7 +107,8 @@ public class SessionRepository {
 
     public Optional<Map<String, Object>> detail(long id) {
         return jdbc.queryForList("SELECT s.SESSION_ID, s.RESERVATION_ID, s.NUMBER_OF_PEOPLE, "
-                + "s.START_TIME, s.END_TIME, s.STATUS, e.FULL_NAME EMPLOYEE_NAME, c.FULL_NAME CUSTOMER_NAME "
+                + "s.START_TIME, s.END_TIME, s.STATUS, TO_CHAR(s.EXPECTED_END_TIME,'HH24:MI DD/MM/YYYY') EXPECTED_END_TEXT, "
+                + "e.FULL_NAME EMPLOYEE_NAME, c.FULL_NAME CUSTOMER_NAME "
                 + "FROM SERVICE_SESSIONS s JOIN EMPLOYEES e ON e.EMPLOYEE_ID=s.EMPLOYEE_ID "
                 + "LEFT JOIN RESERVATIONS r ON r.RESERVATION_ID=s.RESERVATION_ID "
                 + "LEFT JOIN CUSTOMERS c ON c.CUSTOMER_ID=r.CUSTOMER_ID WHERE s.SESSION_ID=?", id)
@@ -128,7 +130,7 @@ public class SessionRepository {
 
     public List<Map<String, Object>> recent(boolean active) {
         return jdbc.queryForList("SELECT s.SESSION_ID, s.RESERVATION_ID, s.NUMBER_OF_PEOPLE, s.START_TIME, s.END_TIME, "
-                + "s.STATUS, e.FULL_NAME EMPLOYEE_NAME, "
+                + "s.STATUS, TO_CHAR(s.EXPECTED_END_TIME,'HH24:MI DD/MM/YYYY') EXPECTED_END_TEXT, e.FULL_NAME EMPLOYEE_NAME, "
                 + "(SELECT LISTAGG(t.TABLE_NUMBER, ', ') WITHIN GROUP (ORDER BY t.TABLE_NUMBER) "
                 + "FROM SESSION_TABLES st JOIN RESTAURANT_TABLES t ON t.TABLE_ID=st.TABLE_ID "
                 + "WHERE st.SESSION_ID=s.SESSION_ID) TABLE_NAMES, "
@@ -157,6 +159,11 @@ public class SessionRepository {
     public void close(long id) {
         jdbc.update("UPDATE SERVICE_SESSIONS SET STATUS='CLOSED', END_TIME=SYSTIMESTAMP "
                 + "WHERE SESSION_ID=? AND STATUS='ACTIVE'", id);
+    }
+
+    public void markTablesCleaning(long sessionId) {
+        jdbc.update("UPDATE RESTAURANT_TABLES SET TURNOVER_STATUS='CLEANING' "
+                + "WHERE TABLE_ID IN (SELECT TABLE_ID FROM SESSION_TABLES WHERE SESSION_ID=?)", sessionId);
     }
 
     public int completeReservation(long id) {

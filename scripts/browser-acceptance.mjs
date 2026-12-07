@@ -86,6 +86,8 @@ try {
   await until('location.pathname === "/dashboard"');
   await shot('dashboard');
   await navigate('/reservations');
+  if (!await evaluate('!!document.querySelector("input[name=date]")?._flatpickr'))
+    throw new Error('Reservation date filter picker did not initialize');
   await evaluate('document.querySelector("[data-open-reservation]").click()');
   await until('document.querySelector("#reservation-create-dialog")?.open');
   await evaluate('document.querySelector("[data-close-reservation]").click()');
@@ -95,14 +97,49 @@ try {
   await evaluate(`(() => {
     if (document.querySelector('#existing-customer-panel select')) throw new Error('Old customer select is still rendered');
     const tops=['arrivalTime','expectedEndTime','numberOfPeople'].map(name =>
-      Math.round(document.querySelector('[name="' + name + '"]').getBoundingClientRect().top));
+      Math.round((document.querySelector('[name="' + name + '"]')._flatpickr?.altInput ||
+        document.querySelector('[name="' + name + '"]')).getBoundingClientRect().top));
     if (new Set(tops).size !== 1) throw new Error('Reservation time fields are not on one row');
+    const arrival=document.querySelector('[name="arrivalTime"]');
+    if (!arrival._flatpickr?.altInput || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(arrival.value))
+      throw new Error('Date picker did not preserve the ISO value for Spring');
     return true;
   })()`);
+  await evaluate(`document.querySelector('[name="arrivalTime"]')._flatpickr.open()`);
+  await until('!!document.querySelector("#reservation-create-dialog .flatpickr-calendar.open")');
+  await shot('reservation-date-picker');
+  await evaluate(`(() => {
+    const arrival=document.querySelector('[name="arrivalTime"]');
+    const calendar=arrival._flatpickr.calendarContainer;
+    let day=[...calendar.querySelectorAll('.flatpickr-day')].find(node =>
+      !node.classList.contains('selected') && !node.classList.contains('flatpickr-disabled') &&
+      !node.classList.contains('prevMonthDay') && !node.classList.contains('nextMonthDay'));
+    if (!day) {
+      calendar.querySelector('.flatpickr-next-month').click();
+      day=[...calendar.querySelectorAll('.flatpickr-day')].find(node =>
+        !node.classList.contains('flatpickr-disabled') && !node.classList.contains('prevMonthDay') &&
+        !node.classList.contains('nextMonthDay'));
+    }
+    if (!day) throw new Error('No selectable future day in date picker');
+    day.click();
+    if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(arrival.value) ||
+        document.querySelector('[name="expectedEndTime"]').value <= arrival.value)
+      throw new Error('Picking a day did not synchronize reservation times');
+    return true;
+  })()`);
+  await evaluate(`document.querySelector('[name="arrivalTime"]')._flatpickr.close()`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await evaluate(`document.querySelector('[name="arrivalTime"]')._flatpickr.open()`);
+  await until('!!document.querySelector("#reservation-create-dialog .flatpickr-calendar.open")');
+  await shot('reservation-date-picker', 390, 844);
+  await evaluate(`(() => { const rect=document.querySelector('#reservation-create-dialog .flatpickr-calendar.open').getBoundingClientRect();
+    if (rect.bottom > innerHeight - 4 || rect.left < 0 || rect.right > innerWidth) throw new Error('Mobile date picker is clipped');
+    return true; })()`);
+  await evaluate(`document.querySelector('[name="arrivalTime"]')._flatpickr.close()`);
   await shot('reservation-form', 768);
   await shot('reservation-form', 390, 844);
-  if (await evaluate('document.querySelector("#reservation-create-form")?.checkValidity()'))
-    throw new Error('An empty reservation form passed client validation');
+  if (!await evaluate('(() => { const form=document.querySelector("#reservation-create-form"); return !form.dispatchEvent(new Event("submit", { bubbles:true, cancelable:true })); })()'))
+    throw new Error('Reservation without a selected customer passed client validation');
   await evaluate(`(() => {
     document.querySelector('[data-customer-mode="NEW"]').click();
     if (!document.querySelector('[name="newCustomerName"]').required) throw new Error('New customer tab is inactive');
@@ -150,10 +187,16 @@ try {
   await until(`(() => { const row=[...document.querySelectorAll('tbody tr')].find(row =>
     row.textContent.includes(${JSON.stringify('IT M12 ' + username.slice(4))}));
     return row?.querySelector('.badge')?.textContent.includes('Đã xác nhận'); })()`);
+  await navigate(`/reservations/${reservationId}/edit`);
+  if (!await evaluate('!!document.querySelector("[name=arrivalTime]")?._flatpickr'))
+    throw new Error('Reservation edit picker did not initialize');
+  await shot('reservation-edit-form', 390, 844);
   await navigate(`/sessions/new?reservationId=${reservationId}`);
   await shot('session-form');
   await shot('session-form', 768);
   await shot('session-form', 390, 844);
+  if (!await evaluate('!!document.querySelector("[name=expectedEndTime]")?._flatpickr'))
+    throw new Error('Session end-time picker did not initialize');
   await evaluate(`(() => { const f=document.querySelector('main form[method="post"]'); if(!f) throw new Error('Session form unavailable'); f.requestSubmit(); return true; })()`);
   const sessionId = await until('location.pathname.match(/^\\/sessions\\/(\\d+)$/)?.[1]');
   await shot('session-detail');
@@ -191,6 +234,21 @@ try {
   await evaluate(`(() => { const f=document.querySelector('#bill-payment-form'); if(!f) throw new Error('Payment form unavailable'); const cash=f.querySelector('[name="paymentMethod"][value="CASH"]'); cash.checked=true; cash.dispatchEvent(new Event('change',{bubbles:true})); if(!f.checkValidity()) throw new Error('Payment form invalid: '+f.querySelector(':invalid')?.name); f.requestSubmit(); return true; })()`);
   await until('location.pathname.startsWith("/bills/") && document.body.textContent.includes("Hóa đơn đã thanh toán đủ")');
   await shot('bill-paid');
+  await navigate(`/sessions/${sessionId}`);
+  if (!await evaluate(`!!document.querySelector('form[action$="/close"]')`))
+    throw new Error('Paid session must still require departure confirmation');
+  await evaluate(`(() => { document.querySelector('form[action$="/close"]').requestSubmit(); return true; })()`);
+  await until('document.querySelector("#stitch-confirm-dialog")?.open');
+  await evaluate('document.querySelector("#stitch-confirm-dialog [data-confirm-accept]").click()');
+  await until('location.pathname.match(/^\\/sessions\\/\\d+$/) && document.body.textContent.includes("Bàn đang dọn")');
+  await navigate('/tables?area=IT');
+  if (!await evaluate(`!!document.querySelector('.table-map-card form[action$="/ready"]')`))
+    throw new Error('Departed table must require cleaning confirmation');
+  await shot('tables-cleaning');
+  await evaluate(`(() => { document.querySelector('.table-map-card form[action$="/ready"]').requestSubmit(); return true; })()`);
+  await until('document.querySelector("#stitch-confirm-dialog")?.open');
+  await evaluate('document.querySelector("#stitch-confirm-dialog [data-confirm-accept]").click()');
+  await until('location.pathname === "/tables" && document.body.textContent.includes("Bàn đã được dọn")');
   await navigate(`/bills/${billId}/print`);
   await shot('bill-print');
   await navigate('/tables');

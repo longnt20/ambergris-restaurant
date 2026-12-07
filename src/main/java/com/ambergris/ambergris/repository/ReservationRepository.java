@@ -99,7 +99,7 @@ public class ReservationRepository {
 
     public List<Map<String, Object>> lockTables(List<Long> tableIds) {
         String placeholders = tableIds.stream().map(value -> "?").collect(Collectors.joining(","));
-        return jdbc.queryForList("SELECT TABLE_ID, TABLE_NUMBER, CAPACITY, OPERATIONAL_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID IN ("
+        return jdbc.queryForList("SELECT TABLE_ID, TABLE_NUMBER, CAPACITY, OPERATIONAL_STATUS, TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID IN ("
                 + placeholders + ") ORDER BY TABLE_ID FOR UPDATE", tableIds.toArray());
     }
 
@@ -122,6 +122,16 @@ public class ReservationRepository {
     public long activeSessionCount(long tableId) {
         Long result = jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st JOIN SERVICE_SESSIONS s ON s.SESSION_ID=st.SESSION_ID "
                 + "WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE'", Long.class, tableId);
+        return result == null ? 0 : result;
+    }
+
+    public long activeSessionOverlapCount(long tableId, LocalDateTime protectedStart) {
+        Long result = jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st "
+                + "JOIN SERVICE_SESSIONS s ON s.SESSION_ID=st.SESSION_ID "
+                + "LEFT JOIN RESERVATIONS r ON r.RESERVATION_ID=s.RESERVATION_ID "
+                + "WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE' "
+                + "AND COALESCE(s.EXPECTED_END_TIME,r.EXPECTED_END_TIME,s.START_TIME + INTERVAL '2' HOUR) > ?",
+                Long.class, tableId, Timestamp.valueOf(protectedStart));
         return result == null ? 0 : result;
     }
 

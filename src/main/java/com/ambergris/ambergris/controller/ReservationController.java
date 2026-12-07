@@ -109,6 +109,7 @@ public class ReservationController {
     private void options(Model model) {
         model.addAttribute("customerOptions", reservations.customers());
         model.addAttribute("tableOptions", reservations.tables());
+        model.addAttribute("turnoverMinutes", reservations.turnoverMinutes());
     }
 
     private String indexView(LocalDate date, String status, int page, Authentication authentication, Model model) {

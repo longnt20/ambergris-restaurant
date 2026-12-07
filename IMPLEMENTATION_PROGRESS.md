@@ -1,7 +1,9 @@
 # Ambergris implementation progress
 
 | Area | State | Evidence / next work |
-|---|---|
+|---|---|---|
+| Reservation turnover (07/12/2026) | Implemented and browser verified | Added 20-minute reservation gap, stored expected session end, separated payment from departure, and added `CLEANING` → `READY` confirmation on the table map. Oracle migration applied to local demo schema; default, targeted Oracle and full Chrome flow passed. Screenshots are in `target/visual-qa/m12-browser/`. M10/M12 rows below describe the earlier auto-close behavior and remain as historical evidence. |
+| Date and time picker (07/12/2026) | Implemented and browser verified | Local Flatpickr 4.6.13 with Vietnamese calendar and 24-hour time on reservation create/edit, session admission and reservation date filter. Native controls remain as fallback if JavaScript is unavailable; submitted values retain ISO format for Spring. Chrome verified a day selection, end-time synchronization and full Oracle booking flow at 1280/768/390 px. |
 | Stitch audit | Complete | Project `9696739724736622267`, 22 HTML screens retrieved; per-screen screenshot fields are empty. HTML embeds some JPEG images. |
 | Existing backend audit | Complete | Spring MVC routes and JdbcTemplate services inspected. Working tree contained pre-existing changes before this work. |
 | Shared visual system | Partial | Stitch token stylesheet is loaded by admin and auth layouts. Reusable Thymeleaf fragments now serve live filter, status badge, pagination, error, date-field and chart-card views. Native dialog confirmation serves destructive POST forms. Loading skeleton remains CSS only because these pages render synchronously. Other screens still need detailed visual comparison. |

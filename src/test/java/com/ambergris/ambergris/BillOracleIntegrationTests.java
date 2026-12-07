@@ -20,6 +20,7 @@ import com.ambergris.ambergris.service.MenuItemService;
 import com.ambergris.ambergris.service.OrderService;
 import com.ambergris.ambergris.service.ReservationService;
 import com.ambergris.ambergris.service.SessionService;
+import com.ambergris.ambergris.service.TableService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -46,6 +47,7 @@ class BillOracleIntegrationTests {
     @Autowired MenuItemService menuItems;
     @Autowired CustomerService customers;
     @Autowired ReservationService reservations;
+    @Autowired TableService tables;
 
     @Test
     void issuesOnceExcludesCancelledItemsAndCollectsConcurrentFinalPaymentOnce() throws Exception {
@@ -118,8 +120,15 @@ class BillOracleIntegrationTests {
             }
             assertEquals(0, bills.detail(billId).remaining().compareTo(BigDecimal.ZERO));
             assertEquals("PAID", jdbc.queryForObject("SELECT PAYMENT_STATUS FROM BILLS WHERE BILL_ID=?", String.class, billId));
-            assertEquals("CLOSED", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+            assertEquals("ACTIVE", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
             assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM PAYMENTS WHERE BILL_ID=?", Long.class, billId));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st JOIN SERVICE_SESSIONS s "
+                    + "ON s.SESSION_ID=st.SESSION_ID WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE'", Long.class, tableId));
+            sessions.close(sessionId);
+            assertEquals("CLEANING", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
+            assertThrows(SessionService.SessionConflictException.class, () -> sessions.open(sessionForm, waiter));
+            tables.markReady(tableId);
+            assertEquals("READY", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM SESSION_TABLES st JOIN SERVICE_SESSIONS s "
                     + "ON s.SESSION_ID=st.SESSION_ID WHERE st.TABLE_ID=? AND s.STATUS='ACTIVE'", Long.class, tableId));
         } finally {
@@ -140,7 +149,7 @@ class BillOracleIntegrationTests {
     }
 
     @Test
-    void rollsBackPaymentWhenClosingReservedSessionFails() {
+    void paymentRemainsRecordedWhenReservationCompletionNeedsAttention() {
         String marker = UUID.randomUUID().toString().substring(0, 8);
         int tableNumber = 100000000 + Math.floorMod(UUID.randomUUID().hashCode(), 800000000);
         Long tableId = null, customerId = null, reservationId = null, sessionId = null;
@@ -171,11 +180,12 @@ class BillOracleIntegrationTests {
             long billId = jdbc.queryForObject("SELECT BILL_ID FROM BILLS WHERE SESSION_ID=?", Long.class, sessionId);
             jdbc.update("UPDATE RESERVATIONS SET STATUS='CANCELLED' WHERE RESERVATION_ID=?", reservationId);
 
-            assertThrows(SessionService.SessionConflictException.class,
-                    () -> bills.pay(billId, payment("1000.00", "CASH", null), cashier));
-            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM PAYMENTS WHERE BILL_ID=?", Long.class, billId));
-            assertEquals("UNPAID", jdbc.queryForObject("SELECT PAYMENT_STATUS FROM BILLS WHERE BILL_ID=?", String.class, billId));
+            bills.pay(billId, payment("1000.00", "CASH", null), cashier);
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM PAYMENTS WHERE BILL_ID=?", Long.class, billId));
+            assertEquals("PAID", jdbc.queryForObject("SELECT PAYMENT_STATUS FROM BILLS WHERE BILL_ID=?", String.class, billId));
             assertEquals("ACTIVE", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+            Long activeSessionId = sessionId;
+            assertThrows(SessionService.SessionConflictException.class, () -> sessions.close(activeSessionId));
         } finally {
             if (sessionId != null) {
                 jdbc.update("DELETE FROM PAYMENTS WHERE BILL_ID IN (SELECT BILL_ID FROM BILLS WHERE SESSION_ID=?)", sessionId);

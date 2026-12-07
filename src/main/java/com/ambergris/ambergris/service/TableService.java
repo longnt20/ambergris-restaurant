@@ -75,6 +75,16 @@ public class TableService {
         tables.setStatus(id, status);
     }
 
+    @Transactional
+    public void markReady(long id) {
+        lock(id);
+        Long active = tables.countActiveSessions(id);
+        if (active != null && active > 0)
+            throw new TableConflictException("status", "Bàn vẫn đang phục vụ; chưa thể xác nhận sẵn sàng.");
+        if (tables.markReady(id) != 1)
+            throw new TableConflictException("status", "Bàn không ở trạng thái đang dọn.");
+    }
+
     private void lock(long id) {
         if (!tables.lock(id))
             throw new ResourceNotFoundException("Không tìm thấy bàn.");

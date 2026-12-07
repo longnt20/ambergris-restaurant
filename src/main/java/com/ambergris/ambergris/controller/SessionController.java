@@ -77,7 +77,7 @@ public class SessionController {
     public String close(@PathVariable long id, RedirectAttributes redirect) {
         try {
             sessions.close(id);
-            redirect.addFlashAttribute("successMessage", "Đã đóng phiên phục vụ #" + id + ".");
+            redirect.addFlashAttribute("successMessage", "Đã xác nhận khách rời bàn. Bàn đang dọn; hãy xác nhận sẵn sàng trên sơ đồ bàn sau khi dọn xong.");
         } catch (SessionService.SessionConflictException ex) {
             redirect.addFlashAttribute("errorMessage", ex.getMessage());
         }

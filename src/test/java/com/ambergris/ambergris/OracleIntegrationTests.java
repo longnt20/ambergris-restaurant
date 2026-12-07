@@ -322,6 +322,70 @@ class OracleIntegrationTests {
     }
 
     @Test
+    void adjacentReservationsNeedTwentyMinuteTurnover() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        CustomerForm customer = new CustomerForm();
+        customer.setFullName("IT Buffer " + marker);
+        customer.setEmail("buffer-" + marker + "@example.invalid");
+        customers.create(customer);
+        long customerId = jdbc.queryForObject("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE EMAIL=?", Long.class, customer.getEmail());
+        int tableNumber = 100000000 + Math.floorMod(UUID.randomUUID().hashCode(), 800000000);
+        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER, CAPACITY, AREA) VALUES (?, 4, 'IT')", tableNumber);
+        long tableId = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, tableNumber);
+        LocalDateTime firstStart = LocalDateTime.now().plusDays(1).withSecond(0).withNano(0);
+        ReservationForm first = new ReservationForm();
+        first.setCustomerId(customerId);
+        first.setArrivalTime(firstStart);
+        first.setExpectedEndTime(firstStart.plusHours(2));
+        first.setNumberOfPeople(2);
+        first.setTableIds(List.of(tableId));
+        reservations.create(first);
+
+        ReservationForm second = new ReservationForm();
+        second.setCustomerId(customerId);
+        second.setArrivalTime(firstStart.plusHours(2));
+        second.setExpectedEndTime(firstStart.plusHours(3));
+        second.setNumberOfPeople(2);
+        second.setTableIds(List.of(tableId));
+        assertThrows(ReservationService.ReservationConflictException.class, () -> reservations.create(second));
+        second.setArrivalTime(firstStart.plusHours(2).plusMinutes(20));
+        reservations.create(second);
+    }
+
+    @Test
+    void activeSessionAllowsFutureBookingOnlyAfterPredictedTurnover() {
+        String marker = UUID.randomUUID().toString().substring(0, 8);
+        CustomerForm customer = new CustomerForm();
+        customer.setFullName("IT Future " + marker);
+        customer.setEmail("future-" + marker + "@example.invalid");
+        customers.create(customer);
+        long customerId = jdbc.queryForObject("SELECT CUSTOMER_ID FROM CUSTOMERS WHERE EMAIL=?", Long.class, customer.getEmail());
+        int tableNumber = 100000000 + Math.floorMod(UUID.randomUUID().hashCode(), 800000000);
+        jdbc.update("INSERT INTO RESTAURANT_TABLES (TABLE_NUMBER, CAPACITY, AREA) VALUES (?, 4, 'IT')", tableNumber);
+        long tableId = jdbc.queryForObject("SELECT TABLE_ID FROM RESTAURANT_TABLES WHERE TABLE_NUMBER=?", Long.class, tableNumber);
+        String username = jdbc.queryForObject("SELECT u.USERNAME FROM APP_USERS u JOIN EMPLOYEES e ON e.EMPLOYEE_ID=u.EMPLOYEE_ID "
+                + "WHERE u.APP_ROLE='WAITER' AND u.IS_ACTIVE=1 AND e.IS_ACTIVE=1 FETCH FIRST 1 ROWS ONLY", String.class);
+        var auth = new UsernamePasswordAuthenticationToken(username, "", List.of(new SimpleGrantedAuthority("ROLE_WAITER")));
+        SessionForm session = sessions.newForm(null, auth);
+        LocalDateTime predictedEnd = LocalDateTime.now().plusMinutes(30).withSecond(0).withNano(0);
+        session.setExpectedEndTime(predictedEnd);
+        session.setTableIds(List.of(tableId));
+        session.setNumberOfPeople(2);
+        sessions.open(session, auth);
+
+        ReservationForm booking = new ReservationForm();
+        booking.setCustomerId(customerId);
+        booking.setArrivalTime(predictedEnd.plusMinutes(19));
+        booking.setExpectedEndTime(predictedEnd.plusHours(1));
+        booking.setNumberOfPeople(2);
+        booking.setTableIds(List.of(tableId));
+        assertThrows(ReservationService.ReservationConflictException.class, () -> reservations.create(booking));
+        booking.setArrivalTime(predictedEnd.plusMinutes(20));
+        reservations.create(booking);
+        assertNotNull(tableStatus.current().get(String.valueOf(tableId)).upcomingWarning());
+    }
+
+    @Test
     void confirmedReservationChecksInAndPaidSessionClosesWithRollback() {
         String marker = UUID.randomUUID().toString().substring(0, 8);
         CustomerForm customer = new CustomerForm();
@@ -362,6 +426,10 @@ class OracleIntegrationTests {
         jdbc.update("INSERT INTO PAYMENTS (BILL_ID, AMOUNT, PAYMENT_METHOD, PAYMENT_STATUS) VALUES (?, 100, 'CASH', 'SUCCESS')", billId);
         sessions.close(sessionId);
         assertEquals("CLOSED", jdbc.queryForObject("SELECT STATUS FROM SERVICE_SESSIONS WHERE SESSION_ID=?", String.class, sessionId));
+        assertEquals("CLEANING", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
+        tables.markReady(tableId);
+        assertEquals("READY", jdbc.queryForObject("SELECT TURNOVER_STATUS FROM RESTAURANT_TABLES WHERE TABLE_ID=?", String.class, tableId));
+        assertThrows(TableService.TableConflictException.class, () -> tables.markReady(tableId));
         assertEquals("COMPLETED", jdbc.queryForObject("SELECT STATUS FROM RESERVATIONS WHERE RESERVATION_ID=?", String.class, reservationId));
         assertEquals(0, tableStatus.current().get(String.valueOf(tableId)).activeSessions());
         assertTrue(sessions.recent(false).stream().anyMatch(row -> ((Number) row.get("SESSION_ID")).longValue() == sessionId));

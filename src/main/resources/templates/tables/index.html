@@ -70,9 +70,17 @@
               </div>
             </div>
             <p class="table-map-capacity"><i class="bi bi-people" aria-hidden="true"></i><span th:text="|${shape == 'RECTANGULAR' ? 'Bàn chữ nhật' : 'Bàn tròn'} · ${capacity} chỗ ngồi|">Bàn tròn · 4 chỗ ngồi</span></p>
+            <p class="notice notice-warning" th:if="${state != null and state.upcomingWarning != null}"
+               th:text="${state.upcomingWarning}">Sắp có khách đặt bàn.</p>
             <div class="table-map-actions">
-              <a class="btn btn-primary" th:if="${canReserve and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"
-                 th:href="@{/reservations/new(tableId=${row.get('TABLE_ID')})}">Đặt bàn này</a>
+              <form class="table-map-ready" th:if="${canReserve and state != null and state.needsCleaning and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"
+                    th:action="@{/tables/{id}/ready(id=${row.get('TABLE_ID')})}" method="post" data-confirm="Xác nhận bàn đã dọn xong và sẵn sàng đón khách?">
+                <button class="btn btn-primary" type="submit">Xác nhận bàn đã dọn</button>
+              </form>
+              <a class="btn table-map-reserve" th:classappend="${state != null and state.needsCleaning ? 'btn-outline' : 'btn-primary'}"
+                 th:if="${canReserve and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"
+                 th:href="@{/reservations/new(tableId=${row.get('TABLE_ID')})}"
+                 th:text="${state != null and state.needsCleaning ? 'Đặt lịch sau' : 'Đặt bàn này'}">Đặt bàn này</a>
               <a class="btn btn-outline" th:if="${canManageTables}"
                  th:href="@{/tables/{id}/edit(id=${row.get('TABLE_ID')})}">Sửa</a>
               <form th:if="${canManageTables and row.get('OPERATIONAL_STATUS') == 'ACTIVE'}"

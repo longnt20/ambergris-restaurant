@@ -28,7 +28,11 @@ public class SessionService {
                                 List<Map<String, Object>> orders, List<Map<String, Object>> bills) {}
 
     private final SessionRepository sessions;
-    public SessionService(SessionRepository sessions) { this.sessions = sessions; }
+    private final ReservationTimingPolicy timing;
+    public SessionService(SessionRepository sessions, ReservationTimingPolicy timing) {
+        this.sessions = sessions;
+        this.timing = timing;
+    }
 
     public List<Map<String, Object>> tables() { return sessions.tables(); }
 
@@ -96,6 +100,8 @@ public class SessionService {
         if (selected.size() != ordered.size()
                 || selected.stream().anyMatch(row -> !"ACTIVE".equals(row.get("OPERATIONAL_STATUS"))))
             throw new SessionConflictException("Một số bàn không còn hoạt động.");
+        if (selected.stream().anyMatch(row -> !"READY".equals(row.get("TURNOVER_STATUS"))))
+            throw new SessionConflictException("Bàn đang dọn; hãy xác nhận bàn đã sẵn sàng trước khi nhận khách.");
         int capacity = selected.stream().mapToInt(row -> ((Number) row.get("CAPACITY")).intValue()).sum();
         if (capacity < form.getNumberOfPeople())
             throw new SessionConflictException("Sức chứa các bàn không đủ cho số khách.");
@@ -103,13 +109,14 @@ public class SessionService {
         for (long id : ordered) {
             if (sessions.activeSessionCount(id) > 0)
                 throw new SessionConflictException("Bàn " + id + " đang phục vụ.");
-            if (sessions.bookedCount(id, Timestamp.valueOf(form.getExpectedEndTime()), form.getReservationId()) > 0)
+            if (sessions.bookedCount(id, Timestamp.valueOf(timing.protectedEnd(form.getExpectedEndTime())), form.getReservationId()) > 0)
                 throw new SessionConflictException("Bàn " + id + " đã có lịch đặt trong thời gian phục vụ dự kiến.");
         }
 
         Long sessionId;
         try {
-            sessionId = sessions.create(form.getReservationId(), form.getEmployeeId(), form.getNumberOfPeople());
+            sessionId = sessions.create(form.getReservationId(), form.getEmployeeId(), form.getNumberOfPeople(),
+                    form.getExpectedEndTime());
         } catch (DataIntegrityViolationException ex) {
             if (OracleConstraint.unique(ex, "UQ_SESSION_RESERVATION"))
                 throw new SessionConflictException("session.reservation_taken", "Đặt bàn đã được nhận khách hoặc không còn hiệu lực.");
@@ -143,6 +150,7 @@ public class SessionService {
         if (received == null || received.compareTo(due) < 0)
             throw new SessionConflictException("Số tiền thanh toán thành công chưa đủ để đóng phiên.");
         sessions.close(id);
+        sessions.markTablesCleaning(id);
         Object reservationId = session.get("RESERVATION_ID");
         if (reservationId != null && sessions.completeReservation(((Number) reservationId).longValue()) != 1)
             throw new SessionConflictException("Đặt bàn không ở trạng thái đã nhận khách.");

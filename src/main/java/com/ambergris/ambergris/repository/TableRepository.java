@@ -57,4 +57,9 @@ public class TableRepository {
     public void setStatus(long id, String status) {
         jdbc.update("UPDATE RESTAURANT_TABLES SET OPERATIONAL_STATUS=? WHERE TABLE_ID=?", status, id);
     }
+
+    public int markReady(long id) {
+        return jdbc.update("UPDATE RESTAURANT_TABLES SET TURNOVER_STATUS='READY' "
+                + "WHERE TABLE_ID=? AND TURNOVER_STATUS='CLEANING'", id);
+    }
 }
