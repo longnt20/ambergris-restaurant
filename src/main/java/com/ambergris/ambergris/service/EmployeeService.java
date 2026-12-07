@@ -1,24 +1,29 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
+import com.ambergris.ambergris.exception.OracleConstraint;
 import com.ambergris.ambergris.dto.EmployeeForm;
 import com.ambergris.ambergris.repository.EmployeeRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EmployeeService {
     public record EmployeeRow(long id, String name, String phone, String position, LocalDate hired,
                               java.math.BigDecimal salary, String username, String role, boolean active) {}
     public record EmployeePage(List<EmployeeRow> rows, long count, int page, int pages) {}
-    public static class EmployeeConflictException extends RuntimeException {
-        private final String field;
-        public EmployeeConflictException(String field, String message) { super(message); this.field = field; }
-        public String field() { return field; }
+    public static class EmployeeConflictException extends BusinessConflictException {
+        public EmployeeConflictException(String field, String message) {
+            super("employee.conflict", field, message);
+        }
+        public EmployeeConflictException(String code, String field, String message) {
+            super(code, field, message);
+        }
     }
 
     private final EmployeeRepository employees;
@@ -51,16 +56,24 @@ public class EmployeeService {
     @Transactional
     public void create(EmployeeForm form) {
         checkUnique(form, null);
-        employees.create(form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()),
-                form.getHireDate(), form.getSalary(), form.getPosition());
+        try {
+            employees.create(form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()),
+                    form.getHireDate(), form.getSalary(), form.getPosition());
+        } catch (DataIntegrityViolationException ex) {
+            throw contactConflict(ex);
+        }
     }
 
     @Transactional
     public void update(long id, EmployeeForm form) {
         lock(id);
         checkUnique(form, id);
-        employees.update(id, form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()),
-                form.getHireDate(), form.getSalary(), form.getPosition());
+        try {
+            employees.update(id, form.getFullName().trim(), optional(form.getPhone()), optional(form.getEmail()),
+                    form.getHireDate(), form.getSalary(), form.getPosition());
+        } catch (DataIntegrityViolationException ex) {
+            throw contactConflict(ex);
+        }
     }
 
     @Transactional
@@ -90,8 +103,8 @@ public class EmployeeService {
         if (!employees.lock(id)) throw notFound();
     }
 
-    private static ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhân viên.");
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("Không tìm thấy nhân viên.");
     }
 
     private void checkUnique(EmployeeForm form, Long excluded) {
@@ -101,6 +114,14 @@ public class EmployeeService {
         String email = optional(form.getEmail());
         if (email != null && employees.countByEmail(email, excluded) > 0)
             throw new EmployeeConflictException("email", "Email đã được sử dụng.");
+    }
+
+    private static RuntimeException contactConflict(DataIntegrityViolationException ex) {
+        if (OracleConstraint.unique(ex, "UQ_EMPLOYEES_PHONE"))
+            return new EmployeeConflictException("employee.phone_taken", "phone", "Số điện thoại đã được sử dụng.");
+        if (OracleConstraint.unique(ex, "UQ_EMPLOYEES_EMAIL"))
+            return new EmployeeConflictException("employee.email_taken", "email", "Email đã được sử dụng.");
+        return ex;
     }
 
     private static String optional(String value) { return value == null || value.isBlank() ? null : value.trim(); }

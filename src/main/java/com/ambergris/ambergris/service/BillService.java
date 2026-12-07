@@ -1,5 +1,8 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
+import com.ambergris.ambergris.exception.OracleConstraint;
 import com.ambergris.ambergris.dto.BillForm;
 import com.ambergris.ambergris.dto.PaymentForm;
 import java.math.BigDecimal;
@@ -12,18 +15,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 import com.ambergris.ambergris.repository.BillRepository;
 import com.ambergris.ambergris.repository.PaymentRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class BillService {
-    public static class BillConflictException extends RuntimeException {
-        public BillConflictException(String message) { super(message); }
+    public static class BillConflictException extends BusinessConflictException {
+        public BillConflictException(String message) { super("bill.conflict", null, message); }
+        public BillConflictException(String code, String message) { super(code, null, message); }
     }
 
     public record Line(String name, BigDecimal quantity, String unit, BigDecimal unitPrice,
@@ -104,8 +107,15 @@ public class BillService {
         BigDecimal total = subtotal.subtract(discount).add(tax).add(charge);
         if (total.compareTo(MAX_AMOUNT) > 0) throw new BillConflictException("Tổng hóa đơn vượt giới hạn Oracle.");
         long employeeId = sessions.currentEmployeeId(authentication);
-        Long id = bills.create(sessionId, employeeId, subtotal, discount, tax, charge, total,
-                total.signum() == 0 ? "PAID" : "UNPAID");
+        Long id;
+        try {
+            id = bills.create(sessionId, employeeId, subtotal, discount, tax, charge, total,
+                    total.signum() == 0 ? "PAID" : "UNPAID");
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_BILL_SESSION"))
+                throw new BillConflictException("bill.session_exists", "Phiên đã có hóa đơn; không thể lập thêm.");
+            throw ex;
+        }
         if (id == null) throw new IllegalStateException("Oracle không trả về mã hóa đơn.");
         if (total.signum() == 0) sessions.close(sessionId);
         return id;
@@ -143,7 +153,13 @@ public class BillService {
         String reference = reference(form, method);
         if (payments.countReference(reference) > 0)
             throw new BillConflictException("Giao dịch này đã được ghi nhận.");
-        payments.create(billId, amount, method, reference);
+        try {
+            payments.create(billId, amount, method, reference);
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_PAYMENT_TRANSACTION"))
+                throw new BillConflictException("payment.reference_used", "Giao dịch này đã được ghi nhận.");
+            throw ex;
+        }
         boolean complete = amount.compareTo(remaining) == 0;
         bills.setPaymentStatus(billId, complete ? "PAID" : "PARTIALLY_PAID");
         if (complete) sessions.close(sessionId);
@@ -151,11 +167,11 @@ public class BillService {
 
     private Map<String, Object> session(long id, boolean lock) {
         return bills.session(id, lock).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ."));
+                new ResourceNotFoundException("Không tìm thấy phiên phục vụ."));
     }
 
-    private static ResponseStatusException billNotFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn.");
+    private static ResourceNotFoundException billNotFound() {
+        return new ResourceNotFoundException("Không tìm thấy hóa đơn.");
     }
 
     private List<Line> lines(long sessionId) {

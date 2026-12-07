@@ -1,7 +1,5 @@
 package com.ambergris.ambergris.controller;
 
-import java.util.Locale;
-
 import com.ambergris.ambergris.dto.CustomerForm;
 import com.ambergris.ambergris.service.CustomerService;
 import jakarta.validation.Valid;
@@ -92,9 +90,6 @@ public class CustomerController {
     }
 
     private static void databaseError(BindingResult errors, DataIntegrityViolationException ex) {
-        String message = ex.getMostSpecificCause().getMessage().toUpperCase(Locale.ROOT);
-        if (message.contains("UQ_CUSTOMERS_PHONE")) duplicate(errors, "phone");
-        else if (message.contains("UQ_CUSTOMERS_EMAIL")) duplicate(errors, "email");
-        else errors.reject("database", "Không thể lưu khách hàng do ràng buộc dữ liệu.");
+        errors.reject("database", "Không thể lưu khách hàng do ràng buộc dữ liệu.");
     }
 }

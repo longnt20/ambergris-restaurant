@@ -4,7 +4,6 @@ import com.ambergris.ambergris.dto.InvitationForm;
 import com.ambergris.ambergris.service.AccountService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -74,9 +73,6 @@ public class AccountController {
         return "redirect:/users";
     }
     private static void databaseError(BindingResult errors, DataIntegrityViolationException ex) {
-        String cause = ex.getMostSpecificCause().getMessage().toUpperCase(Locale.ROOT);
-        if (cause.contains("UQ_APP_USERS_USERNAME")) errors.rejectValue("username", "duplicate", "Tên đăng nhập đã tồn tại.");
-        else if (cause.contains("UQ_APP_USERS_EMPLOYEE")) errors.rejectValue("employeeId", "duplicate", "Nhân viên đã có tài khoản.");
-        else errors.reject("database", "Không thể cấp tài khoản theo ràng buộc Oracle.");
+        errors.reject("database", "Không thể cấp tài khoản theo ràng buộc Oracle.");
     }
 }

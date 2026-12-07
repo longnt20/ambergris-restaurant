@@ -34,6 +34,8 @@ public class CategoryController {
                 categories.create(form);
                 redirect.addFlashAttribute("successMessage", "Đã thêm danh mục.");
                 return "redirect:/categories";
+            } catch (CategoryService.CategoryConflictException ex) {
+                errors.rejectValue(ex.field(), ex.code(), ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.rejectValue("categoryName", "duplicate", "Tên danh mục đã tồn tại hoặc không hợp lệ.");
             }
@@ -58,6 +60,8 @@ public class CategoryController {
                 categories.update(id, form);
                 redirect.addFlashAttribute("successMessage", "Đã cập nhật danh mục.");
                 return "redirect:/categories";
+            } catch (CategoryService.CategoryConflictException ex) {
+                errors.rejectValue(ex.field(), ex.code(), ex.getMessage());
             } catch (DataIntegrityViolationException ex) {
                 errors.rejectValue("categoryName", "duplicate", "Tên danh mục đã tồn tại hoặc không hợp lệ.");
             }
@@ -72,7 +76,7 @@ public class CategoryController {
         try {
             categories.setActive(id, false);
             redirect.addFlashAttribute("successMessage", "Đã ngừng danh mục.");
-        } catch (IllegalStateException ex) {
+        } catch (CategoryService.CategoryConflictException ex) {
             redirect.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/categories";

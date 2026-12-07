@@ -4,7 +4,6 @@ import com.ambergris.ambergris.dto.EmployeeForm;
 import com.ambergris.ambergris.service.EmployeeService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
-import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -95,9 +94,6 @@ public class EmployeeController {
         return auth.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority()));
     }
     private static void databaseError(BindingResult errors, DataIntegrityViolationException ex) {
-        String cause = ex.getMostSpecificCause().getMessage().toUpperCase(Locale.ROOT);
-        if (cause.contains("UQ_EMPLOYEES_PHONE")) errors.rejectValue("phone", "duplicate", "Số điện thoại đã được sử dụng.");
-        else if (cause.contains("UQ_EMPLOYEES_EMAIL")) errors.rejectValue("email", "duplicate", "Email đã được sử dụng.");
-        else errors.reject("database", "Không thể lưu nhân viên theo ràng buộc Oracle.");
+        errors.reject("database", "Không thể lưu nhân viên theo ràng buộc Oracle.");
     }
 }

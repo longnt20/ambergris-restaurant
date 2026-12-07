@@ -1,5 +1,7 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
 import com.ambergris.ambergris.dto.ReservationForm;
 import com.ambergris.ambergris.repository.ReservationRepository;
 import java.time.LocalDate;
@@ -7,18 +9,16 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ReservationService {
     public record ReservationRow(long id, String customer, String phone, LocalDateTime arrival,
                                  int people, String tables, String status) {}
     public record ReservationPage(List<ReservationRow> rows, int page, int pages, long count) {}
-    public static class ReservationConflictException extends RuntimeException {
-        public ReservationConflictException(String message) { super(message); }
+    public static class ReservationConflictException extends BusinessConflictException {
+        public ReservationConflictException(String message) { super("reservation.conflict", null, message); }
     }
 
     private final ReservationRepository reservations;
@@ -83,8 +83,8 @@ public class ReservationService {
     }
 
     private String statusForUpdate(long id) { return reservations.lockStatus(id).orElseThrow(() -> notFound()); }
-    private static ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đặt bàn.");
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("Không tìm thấy đặt bàn.");
     }
 
     private void validate(ReservationForm form, Long excludedId) {

@@ -1,7 +1,11 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
+import com.ambergris.ambergris.exception.OracleConstraint;
 import com.ambergris.ambergris.dto.SessionForm;
 import com.ambergris.ambergris.repository.SessionRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -9,16 +13,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SessionService {
-    public static class SessionConflictException extends RuntimeException {
-        public SessionConflictException(String message) { super(message); }
+    public static class SessionConflictException extends BusinessConflictException {
+        public SessionConflictException(String message) { super("session.conflict", null, message); }
+        public SessionConflictException(String code, String message) { super(code, null, message); }
     }
 
     public record SessionDetail(Map<String, Object> session, List<Map<String, Object>> tables,
@@ -104,7 +107,14 @@ public class SessionService {
                 throw new SessionConflictException("Bàn " + id + " đã có lịch đặt trong thời gian phục vụ dự kiến.");
         }
 
-        Long sessionId = sessions.create(form.getReservationId(), form.getEmployeeId(), form.getNumberOfPeople());
+        Long sessionId;
+        try {
+            sessionId = sessions.create(form.getReservationId(), form.getEmployeeId(), form.getNumberOfPeople());
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_SESSION_RESERVATION"))
+                throw new SessionConflictException("session.reservation_taken", "Đặt bàn đã được nhận khách hoặc không còn hiệu lực.");
+            throw ex;
+        }
         if (sessionId == null) throw new IllegalStateException("Oracle không trả về mã phiên.");
         for (long tableId : ordered) sessions.addTable(sessionId, tableId);
         if (form.getReservationId() != null && sessions.checkInReservation(form.getReservationId()) != 1)
@@ -140,11 +150,11 @@ public class SessionService {
 
     private Map<String, Object> reservation(long id, boolean lock) {
         return sessions.reservation(id, lock).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đặt bàn."));
+                new ResourceNotFoundException("Không tìm thấy đặt bàn."));
     }
 
-    private static ResponseStatusException sessionNotFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ.");
+    private static ResourceNotFoundException sessionNotFound() {
+        return new ResourceNotFoundException("Không tìm thấy phiên phục vụ.");
     }
 
     private static boolean canAssignOthers(Authentication authentication) {

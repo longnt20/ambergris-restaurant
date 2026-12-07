@@ -1,26 +1,31 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
+import com.ambergris.ambergris.exception.OracleConstraint;
 import com.ambergris.ambergris.dto.TableForm;
 import com.ambergris.ambergris.repository.TableRepository;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 @Service
 public class TableService {
-    public static class TableConflictException extends RuntimeException {
-        private final String field;
-        public TableConflictException(String field, String message) { super(message); this.field = field; }
-        public String field() { return field; }
+    public static class TableConflictException extends BusinessConflictException {
+        public TableConflictException(String field, String message) {
+            super("table.conflict", field, message);
+        }
+        public TableConflictException(String code, String field, String message) {
+            super(code, field, message);
+        }
     }
     private final TableRepository tables;
     public TableService(TableRepository tables) { this.tables = tables; }
 
     public TableForm find(long id) {
         var row = tables.find(id).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bàn."));
+                () -> new ResourceNotFoundException("Không tìm thấy bàn."));
         TableForm form = new TableForm();
         form.setTableNumber(row.number());
         form.setCapacity(row.capacity());
@@ -32,16 +37,29 @@ public class TableService {
     @Transactional
     public void create(TableForm form) {
         checkNumber(form.getTableNumber(), null);
-        tables.create(form.getTableNumber(), form.getCapacity(), form.getArea().trim(), form.getTableShape());
+        try {
+            tables.create(form.getTableNumber(), form.getCapacity(), form.getArea().trim(), form.getTableShape());
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_RESTAURANT_TABLE_NUMBER"))
+                throw new TableConflictException("table.number_taken", "tableNumber", "Số bàn đã tồn tại.");
+            throw ex;
+        }
     }
 
     @Transactional
     public void update(long id, TableForm form) {
         lock(id);
         checkNumber(form.getTableNumber(), id);
-        int changed = tables.update(id, form.getTableNumber(), form.getCapacity(), form.getArea().trim(),
-                form.getTableShape());
-        if (changed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bàn.");
+        int changed;
+        try {
+            changed = tables.update(id, form.getTableNumber(), form.getCapacity(), form.getArea().trim(),
+                    form.getTableShape());
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_RESTAURANT_TABLE_NUMBER"))
+                throw new TableConflictException("table.number_taken", "tableNumber", "Số bàn đã tồn tại.");
+            throw ex;
+        }
+        if (changed == 0) throw new ResourceNotFoundException("Không tìm thấy bàn.");
     }
 
     @Transactional
@@ -59,7 +77,7 @@ public class TableService {
 
     private void lock(long id) {
         if (!tables.lock(id))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bàn.");
+            throw new ResourceNotFoundException("Không tìm thấy bàn.");
     }
     private void checkNumber(Integer number, Long excludedId) {
         Long count = tables.countByNumber(number, excludedId);

@@ -122,7 +122,7 @@ class OracleIntegrationTests {
         category.setDescription("Kiểm tra rollback");
         categories.create(category);
         long categoryId = jdbc.queryForObject("SELECT CATEGORY_ID FROM MENU_CATEGORIES WHERE CATEGORY_NAME=?", Long.class, category.getCategoryName());
-        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () -> categories.create(category));
+        assertThrows(CategoryService.CategoryConflictException.class, () -> categories.create(category));
         category.setDescription("Đã sửa");
         categories.update(categoryId, category);
         assertEquals("Đã sửa", categories.find(categoryId).getDescription());
@@ -137,7 +137,7 @@ class OracleIntegrationTests {
         long itemId = jdbc.queryForObject("SELECT ITEM_ID FROM MENU_ITEMS WHERE ITEM_NAME=?", Long.class, item.getItemName());
         assertTrue(items.list(item.getItemName(), categoryId, "ACTIVE", 1).rows().stream()
                 .anyMatch(row -> row.id() == itemId && row.category().equals(category.getCategoryName())));
-        assertThrows(IllegalStateException.class, () -> categories.setActive(categoryId, false));
+        assertThrows(CategoryService.CategoryConflictException.class, () -> categories.setActive(categoryId, false));
         item.setCurrentPrice(new BigDecimal("150000.00"));
         items.update(itemId, item);
         assertEquals(0, items.find(itemId).getCurrentPrice().compareTo(new BigDecimal("150000")));

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
@@ -32,10 +33,12 @@ import com.ambergris.ambergris.service.DashboardService;
 import com.ambergris.ambergris.service.AccountStateService;
 import com.ambergris.ambergris.service.AccountService;
 import com.ambergris.ambergris.service.EmployeeService;
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -63,6 +66,22 @@ class AdminPagesTests {
 
     @BeforeEach
     void activeMockAccounts() { when(accountState.matches(any())).thenReturn(true); }
+
+    @Test
+    void mvcNotFoundAndDatabaseFailureUseSafeErrorPages() throws Exception {
+        when(categories.find(999L)).thenThrow(new ResourceNotFoundException("Không tìm thấy danh mục."));
+        mvc.perform(get("/categories/999/edit").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"))
+                .andExpect(content().string(containsString("404")));
+
+        when(categories.find(998L)).thenThrow(new DataAccessResourceFailureException("SQL secret detail"));
+        mvc.perform(get("/categories/998/edit").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(view().name("error/500"))
+                .andExpect(content().string(containsString("500")))
+                .andExpect(content().string(not(containsString("SQL secret detail"))));
+    }
 
     @Test
     void publicLoginRendersAndAdminRequiresAuthentication() throws Exception {

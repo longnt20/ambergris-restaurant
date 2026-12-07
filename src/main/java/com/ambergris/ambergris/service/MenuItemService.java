@@ -1,15 +1,14 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 
 import com.ambergris.ambergris.dto.MenuItemForm;
 import com.ambergris.ambergris.repository.MenuItemRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MenuItemService {
@@ -42,7 +41,7 @@ public class MenuItemService {
 
     public MenuItemForm find(long id) {
         var row = items.find(id).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Món ăn không tồn tại"));
+                () -> new ResourceNotFoundException("Món ăn không tồn tại"));
         MenuItemForm form = new MenuItemForm();
         form.setCategoryId(row.categoryId());
         form.setItemName(row.name());
@@ -65,13 +64,13 @@ public class MenuItemService {
         requireActiveCategory(form.getCategoryId());
         int affected = items.update(id, form.getCategoryId(), form.getItemName().trim(),
                 optional(form.getDescription()), form.getCurrentPrice(), form.getSellingUnit(), form.isAvailable());
-        if (affected == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Món ăn không tồn tại");
+        if (affected == 0) throw new ResourceNotFoundException("Món ăn không tồn tại");
     }
 
     @Transactional
     public void setActive(long id, boolean active) {
         int affected = items.setActive(id, active);
-        if (affected == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Món ăn không tồn tại");
+        if (affected == 0) throw new ResourceNotFoundException("Món ăn không tồn tại");
     }
 
     private void requireActiveCategory(Long id) {

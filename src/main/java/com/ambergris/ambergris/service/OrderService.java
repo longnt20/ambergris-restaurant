@@ -1,5 +1,7 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
 import com.ambergris.ambergris.dto.OrderForm;
 import com.ambergris.ambergris.dto.OrderLineForm;
 import java.math.BigDecimal;
@@ -12,17 +14,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.http.HttpStatus;
 import com.ambergris.ambergris.repository.OrderRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OrderService {
-    public static class OrderConflictException extends RuntimeException {
-        public OrderConflictException(String message) { super(message); }
+    public static class OrderConflictException extends BusinessConflictException {
+        public OrderConflictException(String message) { super("order.conflict", null, message); }
     }
 
     public record CategoryOption(long id, String name) {}
@@ -136,11 +136,11 @@ public class OrderService {
         else if (Set.of("SERVED", "CANCELLED").contains(target)) requireAssignedWaiterOrManager(session, authentication);
         else throw new OrderConflictException("Trạng thái món không hợp lệ.");
         String orderStatus = orders.lockOrderStatus(sessionId, orderId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món."));
+                new ResourceNotFoundException("Không tìm thấy lượt gọi món."));
         if ("CANCELLED".equals(orderStatus))
             throw new OrderConflictException("Lượt gọi món đã hủy.");
         String current = orders.lockItemStatus(orderId, itemId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món đã gọi."));
+                new ResourceNotFoundException("Không tìm thấy món đã gọi."));
         boolean allowed = switch (target) {
             case "PREPARING", "CANCELLED" -> "WAITING".equals(current);
             case "READY" -> "PREPARING".equals(current);
@@ -158,7 +158,7 @@ public class OrderService {
         requireOpen(session);
         requireAssignedWaiterOrManager(session, authentication);
         String status = orders.lockOrderStatus(sessionId, orderId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt gọi món."));
+                new ResourceNotFoundException("Không tìm thấy lượt gọi món."));
         if (!Set.of("PENDING", "CONFIRMED").contains(status))
             throw new OrderConflictException("Lượt gọi món đã được chế biến hoặc đã hủy.");
         List<String> statuses = orders.itemStatuses(orderId, true);
@@ -180,7 +180,7 @@ public class OrderService {
 
     private Map<String, Object> session(long id, boolean lock) {
         return orders.session(id, lock).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiên phục vụ."));
+                new ResourceNotFoundException("Không tìm thấy phiên phục vụ."));
     }
 
     private static void requireOpen(Map<String, Object> session) {

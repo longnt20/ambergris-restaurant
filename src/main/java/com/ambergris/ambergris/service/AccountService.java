@@ -1,5 +1,8 @@
 package com.ambergris.ambergris.service;
 
+import com.ambergris.ambergris.exception.ResourceNotFoundException;
+import com.ambergris.ambergris.exception.BusinessConflictException;
+import com.ambergris.ambergris.exception.OracleConstraint;
 import com.ambergris.ambergris.dto.InvitationForm;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -13,12 +16,11 @@ import java.util.Set;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import com.ambergris.ambergris.repository.AccountRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountService {
@@ -29,13 +31,18 @@ public class AccountService {
     public record EmployeeOption(long id, String name, String position) {}
     public record Invitation(String token, String username) {}
     public record InvitePreview(long userId, long employeeId, String username, String employee, String email, String phone, String role) {}
-    public static class AccountConflictException extends RuntimeException {
-        private final String field;
-        public AccountConflictException(String field, String message) { super(message); this.field = field; }
-        public String field() { return field; }
+    public static class AccountConflictException extends BusinessConflictException {
+        public AccountConflictException(String field, String message) {
+            super("account.conflict", field, message);
+        }
+        public AccountConflictException(String code, String field, String message) {
+            super(code, field, message);
+        }
     }
-    public static class InvalidInviteException extends RuntimeException {
-        public InvalidInviteException() { super("Liên kết mời không hợp lệ hoặc đã hết hạn. Hãy yêu cầu quản trị viên cấp lại."); }
+    public static class InvalidInviteException extends BusinessConflictException {
+        public InvalidInviteException() {
+            super("account.invalid_invite", null, "Liên kết mời không hợp lệ hoặc đã hết hạn. Hãy yêu cầu quản trị viên cấp lại.");
+        }
     }
 
     private final AccountRepository accounts;
@@ -84,7 +91,16 @@ public class AccountService {
         if (accounts.countByUsername(username) > 0)
             throw new AccountConflictException("username", "Tên đăng nhập đã tồn tại.");
         String placeholder = placeholderHash();
-        Long id = accounts.create(form.getEmployeeId(), username, placeholder, form.getRole());
+        Long id;
+        try {
+            id = accounts.create(form.getEmployeeId(), username, placeholder, form.getRole());
+        } catch (DataIntegrityViolationException ex) {
+            if (OracleConstraint.unique(ex, "UQ_APP_USERS_USERNAME"))
+                throw new AccountConflictException("account.username_taken", "username", "Tên đăng nhập đã tồn tại.");
+            if (OracleConstraint.unique(ex, "UQ_APP_USERS_EMPLOYEE"))
+                throw new AccountConflictException("account.employee_assigned", "employeeId", "Nhân viên đã có tài khoản.");
+            throw ex;
+        }
         if (id == null) throw new IllegalStateException("Oracle không trả về mã tài khoản.");
         return new Invitation(sign(id, placeholder), username);
     }
@@ -148,7 +164,7 @@ public class AccountService {
 
     private Map<String,Object> locked(long id) {
         return accounts.lockAccount(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+                new ResourceNotFoundException("Không tìm thấy tài khoản."));
     }
     private long activeAdminCount() { return accounts.activeAdminCount(); }
     private void lockAdminAccounts() { accounts.lockAdminAccounts(); }
